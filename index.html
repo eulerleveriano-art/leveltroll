@@ -1,0 +1,3269 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>LEVEL TROLL — Euler Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;900&family=Inter:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --purple-bg: #8b5cf6;
+      --purple-mid: #7c3aed;
+      --purple-dark: #3b0764;
+      --purple-deep: #240046;
+      --gold-main: #d4af37;
+      --gold-light: #f3d06b;
+      --gold-dark: #99761d;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      min-height: 100dvh;
+      font-family: 'Inter', sans-serif;
+      background-color: var(--purple-bg);
+      color: #ffffff;
+      overflow-x: hidden;
+    }
+
+    /* =========================================================================
+       MODO "SOLO JUEGO" (body.in-game):
+       Oculta menú, mapa y créditos; expande el juego a 100vw x 100dvh sin scroll
+       ========================================================================= */
+    body.in-game {
+      height: 100dvh;
+      overflow: hidden !important;
+      overscroll-behavior: none;
+      touch-action: none;
+    }
+
+    body.in-game #loading-screen,
+    body.in-game #menu-screen,
+    body.in-game #map-screen,
+    body.in-game #credits-screen {
+      display: none !important;
+    }
+
+    body.in-game #game-screen {
+      display: flex !important;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 9999;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #canvas-wrapper, #game-canvas {
+      touch-action: none;
+    }
+
+    .safe-top {
+      padding-top: max(0.75rem, env(safe-area-inset-top));
+      padding-left: max(0.75rem, env(safe-area-inset-left));
+      padding-right: max(0.75rem, env(safe-area-inset-right));
+    }
+
+    .safe-bottom {
+      padding-bottom: max(1rem, env(safe-area-inset-bottom));
+      padding-left: max(1rem, env(safe-area-inset-left));
+      padding-right: max(1rem, env(safe-area-inset-right));
+    }
+
+    .font-title {
+      font-family: 'Space Grotesk', sans-serif;
+    }
+
+    .font-gold {
+      font-family: 'Cinzel', serif;
+    }
+
+    /* Animaciones del personaje y trampas en el menú */
+    @keyframes idleHop {
+      0%, 100% { transform: translateY(0) scaleY(1); }
+      45% { transform: translateY(0) scaleY(0.92) scaleX(1.06); }
+      65% { transform: translateY(-22px) scaleY(1.06) scaleX(0.95); }
+      85% { transform: translateY(0) scaleY(0.9) scaleX(1.08); }
+    }
+
+    @keyframes spikePeek {
+      0%, 55%, 100% { transform: translateY(16px); }
+      65%, 85% { transform: translateY(0px); }
+    }
+
+    @keyframes doorWiggle {
+      0%, 80%, 100% { transform: translateX(0); }
+      85% { transform: translateX(6px); }
+      92% { transform: translateX(-4px); }
+    }
+
+    @keyframes blinkEyes {
+      0%, 92%, 100% { transform: scaleY(1); }
+      95% { transform: scaleY(0.1); }
+    }
+
+    .animate-player {
+      animation: idleHop 2.6s infinite ease-in-out;
+    }
+
+    .animate-spike {
+      animation: spikePeek 2.6s infinite ease-in-out;
+    }
+
+    .animate-door {
+      animation: doorWiggle 4s infinite ease-in-out;
+    }
+
+    .animate-eyes {
+      animation: blinkEyes 3.5s infinite;
+    }
+
+    /* Botones estilo retro-minimalista con sombra dura */
+    .btn-troll {
+      background-color: #240046;
+      color: #ffffff;
+      border: 3px solid #140028;
+      box-shadow: 0 6px 0 #140028;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .btn-troll:hover {
+      background-color: #3b0764;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #140028;
+    }
+
+    .btn-troll:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #140028;
+    }
+
+    .btn-troll-secondary {
+      background-color: #5b21b6;
+      color: #f5f3ff;
+      border: 3px solid #240046;
+      box-shadow: 0 6px 0 #240046;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+    }
+
+    .btn-troll-secondary:hover {
+      background-color: #4c1d95;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 #240046;
+    }
+
+    .btn-troll-secondary:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #240046;
+    }
+
+    /* Tarjetas doradas de créditos */
+    .pillar-card {
+      background: linear-gradient(180deg, #121212 0%, #0d0d0d 100%);
+      border: 1px solid rgba(212, 175, 55, 0.22);
+      border-top: 2px solid var(--gold-main);
+      transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+    }
+
+    .pillar-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--gold-light);
+      background: linear-gradient(180deg, #1b1512 0%, #110d0c 100%);
+    }
+
+    /* Scrollbar personalizado para vista de créditos */
+    ::-webkit-scrollbar {
+      width: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0a0a0a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #3b0764;
+      border-radius: 4px;
+    }
+
+    /* Botones táctiles en pantalla para móvil/tablet */
+    .touch-btn {
+      background: rgba(36, 0, 70, 0.82);
+      border: 3px solid rgba(20, 0, 40, 0.95);
+      box-shadow: 0 5px 0 rgba(20, 0, 40, 0.95);
+      backdrop-filter: blur(6px);
+      touch-action: none;
+      transition: transform 0.06s ease, background-color 0.1s ease;
+    }
+
+    .touch-btn:active, .touch-btn.pressed {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 rgba(20, 0, 40, 0.95);
+      background: rgba(59, 7, 100, 0.96);
+    }
+
+    /* Estilos para los nodos del Mapa de Niveles estilo Level Devil */
+    @keyframes nodePulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 6px 0 #140028, 0 0 0 0 rgba(233, 213, 255, 0.55); }
+      50% { transform: scale(1.06); box-shadow: 0 8px 0 #140028, 0 0 0 10px rgba(233, 213, 255, 0); }
+    }
+
+    .map-node-unlocked {
+      background-color: #240046;
+      border: 4px solid #e9d5ff;
+      color: #ffffff;
+      animation: nodePulse 2s infinite ease-in-out;
+      cursor: pointer;
+    }
+
+    .map-node-unlocked:hover {
+      background-color: #3b0764;
+    }
+
+    .map-node-completed {
+      background-color: #4c1d95;
+      border: 4px solid #c084fc;
+      color: #f3e8ff;
+      box-shadow: 0 6px 0 #140028;
+      cursor: pointer;
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .map-node-completed:hover {
+      transform: translateY(-3px);
+      background-color: #5b21b6;
+    }
+
+    .map-node-locked {
+      background-color: #2e1065;
+      border: 4px solid #1e0a3c;
+      color: #7e5bef;
+      box-shadow: 0 5px 0 #140028;
+      opacity: 0.72;
+      cursor: not-allowed;
+    }
+  </style>
+</head>
+<body class="min-h-[100dvh] w-full flex flex-col justify-between relative">
+
+  <!-- =========================================================
+       1. PANTALLA DE CARGA INICIAL (LOADING SCREEN)
+       ========================================================= -->
+  <section id="loading-screen" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#7c3aed] px-6 transition-opacity duration-500">
+    <div class="w-full max-w-md flex flex-col items-center text-center">
+      <!-- Silueta minimalista cargando -->
+      <div class="relative mb-6 w-20 h-24 flex items-end justify-center">
+        <div class="w-12 h-16 bg-[#140028] rounded-md relative animate-bounce flex justify-center pt-3 shadow-lg">
+          <div class="flex gap-1.5 animate-eyes">
+            <span class="w-2 h-2 bg-white rounded-full"></span>
+            <span class="w-2 h-2 bg-white rounded-full"></span>
+          </div>
+        </div>
+        <div class="w-14 h-2 bg-[#3b0764]/60 rounded-full absolute -bottom-1"></div>
+      </div>
+
+      <h2 class="font-title text-2xl sm:text-3xl font-extrabold tracking-wider uppercase text-white mb-2">
+        CARGANDO TRAMPAS...
+      </h2>
+      <p id="loading-tip" class="text-purple-200 text-sm sm:text-base mb-6 min-h-[24px] font-medium">
+        Calibrando pisos falsos...
+      </p>
+
+      <!-- Barra de progreso estilo bloque -->
+      <div class="w-full h-7 bg-[#240046] p-1 rounded-lg border-2 border-[#140028] shadow-inner overflow-hidden">
+        <div id="loading-bar" class="h-full bg-gradient-to-r from-[#c084fc] to-[#f3e8ff] rounded transition-all duration-150" style="width: 0%;"></div>
+      </div>
+      <span id="loading-percent" class="mt-2 font-title font-bold text-sm tracking-widest text-purple-100">0%</span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       2. PANTALLA PRINCIPAL (MENÚ DE INICIO ESTILO LEVEL DEVIL MORADO)
+       ========================================================= -->
+  <main id="menu-screen" class="hidden min-h-[100dvh] w-full flex-col justify-between bg-[#8b5cf6] relative overflow-hidden">
+    <!-- Franjas geométricas sutiles de fondo estilo minimalista -->
+    <div class="pointer-events-none absolute inset-0 overflow-hidden">
+      <div class="absolute top-0 left-[8%] w-16 sm:w-28 h-full bg-[#7c3aed]/45"></div>
+      <div class="absolute top-0 right-[12%] w-12 sm:w-24 h-full bg-[#7c3aed]/35"></div>
+      <div class="absolute top-[18%] left-[25%] w-20 h-20 rounded-xl bg-[#7c3aed]/30"></div>
+    </div>
+
+    <!-- Barra superior minimalista -->
+    <header class="relative z-10 w-full max-w-5xl mx-auto px-5 pt-6 flex items-center justify-between gap-2">
+      <div class="inline-flex items-center gap-2 bg-[#3b0764]/80 border-2 border-[#240046] px-3.5 py-1.5 rounded-lg">
+        <span class="w-2.5 h-2.5 rounded-full bg-purple-300 animate-pulse"></span>
+        <span class="text-xs sm:text-sm font-bold tracking-wider uppercase text-purple-100">PC &amp; Celular • v1.0</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="toggleBrowserFullscreen()" title="Pantalla Completa del Navegador" class="text-xs sm:text-sm font-bold bg-[#240046] hover:bg-[#3b0764] text-purple-200 px-3 py-1.5 rounded-lg border-2 border-[#140028] transition cursor-pointer">
+          ⛶ Pantalla Completa
+        </button>
+        <button onclick="triggerTrollEasterEgg()" title="¿Seguro que quieres tocar aquí?" class="text-xs sm:text-sm font-bold bg-[#240046] hover:bg-[#3b0764] text-purple-200 px-3.5 py-1.5 rounded-lg border-2 border-[#140028] transition cursor-pointer">
+          ?
+        </button>
+      </div>
+    </header>
+
+    <!-- Centro: Título + Botones -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-5 py-8 text-center">
+      <span class="uppercase tracking-[0.25em] text-xs sm:text-sm font-extrabold text-[#240046] bg-purple-200/90 px-4 py-1 rounded-full mb-4 shadow-sm">
+        No confíes en nada
+      </span>
+
+      <h1 class="font-title text-5xl sm:text-7xl md:text-8xl font-black tracking-tight text-white drop-shadow-[0_6px_0_#240046] leading-none mb-3">
+        LEVEL <span class="text-[#240046] drop-shadow-[0_4px_0_rgba(255,255,255,0.25)]">TROLL</span>
+      </h1>
+
+      <p class="text-purple-100 text-sm sm:text-lg max-w-md font-medium mb-8 sm:mb-10">
+        Un juego simple donde cada salto puede ser una trampa y cada victoria sabe a gloria.
+      </p>
+
+      <!-- Botones Principales -->
+      <div class="w-full max-w-xs sm:max-w-sm flex flex-col gap-4">
+        <button onclick="openLevelMap()" class="btn-troll w-full py-4 px-6 rounded-xl font-title text-xl sm:text-2xl font-extrabold tracking-wider uppercase flex items-center justify-center gap-3 cursor-pointer">
+          <svg class="w-6 h-6 fill-current" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+          INICIAR
+        </button>
+
+        <button onclick="openCreditsScreen()" class="btn-troll-secondary w-full py-3.5 px-6 rounded-xl font-title text-lg sm:text-xl font-bold tracking-wider uppercase flex items-center justify-center gap-3 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>
+          </svg>
+          CRÉDITOS
+        </button>
+      </div>
+
+      <!-- Mensaje troll flotante si tocan el botón "?" -->
+      <div id="troll-toast" class="mt-5 opacity-0 transition-opacity duration-300 bg-[#140028] text-purple-200 text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg border border-purple-400/30">
+        ¡Ja! Ese botón no hace nada... igual que el suelo del Nivel 1.
+      </div>
+    </div>
+
+    <!-- Escenario inferior estilo Level Devil con animación troll -->
+    <div class="relative z-10 w-full h-36 sm:h-44 flex flex-col justify-end">
+      <div class="relative w-full max-w-4xl mx-auto px-8 sm:px-16 h-20 flex items-end justify-between">
+        <!-- Personaje minimalista negro con ojos blancos -->
+        <div onclick="pokePlayer()" title="¡Haz clic en mí!" class="animate-player cursor-pointer relative z-20 mb-0">
+          <div class="w-9 h-12 sm:w-11 sm:h-14 bg-[#140028] rounded-t-md rounded-b-sm flex justify-center pt-2.5 shadow-md">
+            <div class="flex gap-1.5 animate-eyes">
+              <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-white rounded-full"></span>
+              <span class="w-1.5 h-1.5 sm:w-2 sm:h-2 bg-white rounded-full"></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinchos trampa que asoman del suelo -->
+        <div class="relative overflow-hidden h-6 flex items-end gap-1 z-10">
+          <svg class="w-24 sm:w-32 h-5 animate-spike text-[#140028]" viewBox="0 0 120 20" fill="currentColor">
+            <polygon points="0,20 10,2 20,20" />
+            <polygon points="20,20 30,2 40,20" />
+            <polygon points="40,20 50,2 60,20" />
+            <polygon points="60,20 70,2 80,20" />
+            <polygon points="80,20 90,2 100,20" />
+            <polygon points="100,20 110,2 120,20" />
+          </svg>
+        </div>
+
+        <!-- Puerta de meta minimalista que se mueve ligeramente -->
+        <div class="animate-door relative z-20 w-11 h-16 sm:w-13 sm:h-20 bg-[#240046] border-4 border-[#140028] rounded-t-lg flex items-center justify-end pr-1.5 shadow-md">
+          <span class="w-2 h-2 rounded-full bg-purple-300"></span>
+        </div>
+      </div>
+
+      <!-- Plataforma/Suelo sólido morado oscuro -->
+      <div class="w-full h-14 sm:h-20 bg-[#3b0764] border-t-4 border-[#240046] relative flex items-center justify-center">
+        <span class="text-[11px] sm:text-xs font-bold tracking-widest uppercase text-purple-300/60">
+          EULER SCIENCE STUDIO • 2026
+        </span>
+      </div>
+    </div>
+  </main>
+
+  <!-- =========================================================
+       2.5 PANTALLA DE MAPA DE NIVELES (1 AL 10 ESTILO LEVEL DEVIL)
+       ========================================================= -->
+  <section id="map-screen" class="hidden min-h-[100dvh] w-full flex-col justify-between bg-[#8b5cf6] relative overflow-x-hidden">
+    <!-- Franjas geométricas minimalistas de fondo -->
+    <div class="pointer-events-none absolute inset-0 overflow-hidden">
+      <div class="absolute top-0 left-[12%] w-16 sm:w-24 h-full bg-[#7c3aed]/40"></div>
+      <div class="absolute top-0 right-[15%] w-14 sm:w-28 h-full bg-[#7c3aed]/35"></div>
+    </div>
+
+    <!-- Barra Superior del Mapa -->
+    <header class="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-3 flex flex-wrap items-center justify-between gap-3">
+      <button onclick="backToMenu()" class="btn-troll-secondary px-4 py-2 rounded-xl font-title text-xs sm:text-sm font-extrabold uppercase flex items-center gap-2 cursor-pointer">
+        <span>←</span>
+        <span>MENÚ</span>
+      </button>
+
+      <div class="bg-[#240046]/90 border-2 border-[#140028] px-4 py-2 rounded-xl flex items-center gap-3 shadow-md">
+        <span class="font-title text-xs sm:text-sm font-extrabold uppercase tracking-wider text-purple-200">
+          PROGRESO: <span id="map-progress-count" class="text-white">0 / 10</span>
+        </span>
+        <span class="text-purple-400">•</span>
+        <span class="font-title text-xs sm:text-sm font-extrabold text-purple-100">
+          💀 <span id="map-total-deaths">0</span>
+        </span>
+      </div>
+
+      <button onclick="requestResetProgress()" title="Reiniciar avance guardado" class="bg-[#3b0764]/85 hover:bg-[#240046] text-purple-200 border-2 border-[#140028] px-3 py-2 rounded-xl font-title text-xs font-bold uppercase tracking-wider transition cursor-pointer">
+        Reiniciar Progreso
+      </button>
+    </header>
+
+    <!-- Título y Camino Conectado del 1 al 10 -->
+    <div class="relative z-10 flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col items-center justify-center">
+      <div class="text-center mb-6 sm:mb-8">
+        <span class="uppercase tracking-[0.22em] text-[11px] sm:text-xs font-extrabold text-[#240046] bg-purple-200/90 px-3.5 py-1 rounded-full">
+          Supera cada puerta para avanzar
+        </span>
+        <h2 class="font-title text-3xl sm:text-5xl font-black text-white drop-shadow-[0_5px_0_#240046] mt-2">
+          MAPA DE NIVELES
+        </h2>
+      </div>
+
+      <!-- Contenedor del Camino Visual (SVG conector + 10 Puntos/Puertas) -->
+      <div class="relative w-full max-w-4xl bg-[#7c3aed]/65 border-4 border-[#240046] rounded-3xl p-5 sm:p-8 shadow-2xl">
+        <svg class="hidden md:block absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 800 320" preserveAspectRatio="none">
+          <path d="M 95 95 L 705 95 L 705 225 L 95 225" fill="none" stroke="#240046" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="22 14" />
+        </svg>
+
+        <!-- Cuadrícula de 10 Nodos estilo puertas/puntos Level Devil -->
+        <div id="level-map-grid" class="relative z-10 grid grid-cols-2 sm:grid-cols-5 gap-4 sm:gap-6"></div>
+
+        <!-- Barra de información del nivel seleccionado o aviso de bloqueo -->
+        <div id="map-status-bar" class="mt-6 bg-[#240046] border-2 border-[#140028] rounded-2xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
+          <div>
+            <span id="map-selected-tag" class="text-[11px] font-extrabold uppercase tracking-widest text-purple-300">NIVEL DISPONIBLE</span>
+            <p id="map-selected-title" class="font-title text-sm sm:text-base font-extrabold text-white">
+              Nivel 1: Primeros Pasos
+            </p>
+          </div>
+          <span id="map-selected-hint" class="text-xs font-semibold text-purple-200">
+            Toca un punto desbloqueado para entrar
+          </span>
+        </div>
+      </div>
+
+      <!-- Confirmación discreta inline para reiniciar progreso -->
+      <div id="reset-confirm-box" class="hidden mt-4 bg-[#140028] border-2 border-purple-400/50 rounded-2xl px-5 py-3 flex flex-wrap items-center justify-center gap-3 shadow-xl">
+        <span class="text-xs sm:text-sm font-bold text-purple-100">¿Borrar todo tu progreso y volver al Nivel 1?</span>
+        <button onclick="confirmResetProgress()" class="bg-red-600 hover:bg-red-500 text-white font-title text-xs font-extrabold uppercase px-3.5 py-1.5 rounded-lg cursor-pointer">
+          Sí, borrar
+        </button>
+        <button onclick="cancelResetProgress()" class="bg-[#3b0764] hover:bg-[#4c1d95] text-purple-100 font-title text-xs font-extrabold uppercase px-3.5 py-1.5 rounded-lg cursor-pointer">
+          Cancelar
+        </button>
+      </div>
+    </div>
+
+    <!-- Suelo decorativo inferior del mapa -->
+    <div class="relative z-10 w-full h-10 sm:h-12 bg-[#3b0764] border-t-4 border-[#240046] flex items-center justify-center">
+      <span class="text-[11px] font-bold tracking-widest uppercase text-purple-300/60">
+        10 NIVELES • DESBLOQUEO SECUENCIAL
+      </span>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       3. PANTALLA DE JUEGO: OCUPA EL 100% DEL NAVEGADOR (100vw x 100dvh)
+       ========================================================= -->
+  <section id="game-screen" class="hidden fixed inset-0 z-30 w-screen h-[100dvh] flex-col bg-[#8b5cf6] overflow-hidden">
+    <!-- HUD Superior del Nivel -->
+    <div class="safe-top relative z-20 w-full flex items-center justify-between gap-2 pointer-events-none">
+      <!-- Izquierda: Volver al Mapa y Reiniciar -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button onclick="exitGameToMap()" class="btn-troll-secondary px-3 py-2 sm:px-4 sm:py-2 rounded-xl font-title text-xs sm:text-sm font-extrabold uppercase flex items-center gap-1.5 cursor-pointer">
+          <span>←</span>
+          <span>MAPA</span>
+        </button>
+
+        <button onclick="resetCurrentLevel(true)" title="Reiniciar Nivel (Tecla R)" class="btn-troll px-3 py-2 sm:px-4 sm:py-2 rounded-xl font-title text-xs sm:text-sm font-extrabold uppercase flex items-center gap-1.5 cursor-pointer">
+          <span>↻</span>
+          <span class="hidden sm:inline">Reiniciar</span>
+        </button>
+      </div>
+
+      <!-- Centro: Indicador de Nivel Actual, Título y Barra de Progreso -->
+      <div class="flex flex-col items-center bg-[#240046]/90 border-2 border-[#140028] px-3 sm:px-5 py-1.5 rounded-xl shadow-md">
+        <div class="flex items-center gap-2 sm:gap-3 text-xs sm:text-sm font-title font-extrabold tracking-wider uppercase">
+          <span id="hud-level-badge" class="text-purple-200">NIVEL 1</span>
+          <span class="hidden sm:inline text-purple-400">•</span>
+          <span id="hud-level-name" class="hidden sm:inline text-purple-100 text-xs">Primeros Pasos</span>
+          <span class="text-purple-400">•</span>
+          <span id="hud-progress-text" class="text-white">0%</span>
+        </div>
+        <div class="w-28 sm:w-44 h-1.5 bg-[#140028] rounded-full overflow-hidden mt-1">
+          <div id="hud-progress-bar" class="h-full bg-purple-300 transition-all duration-100" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <!-- Derecha: Contador de Muertes, Audio y Pantalla Completa Nativa -->
+      <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+        <div class="bg-[#240046]/90 border-2 border-[#140028] px-2.5 sm:px-3 py-2 rounded-xl flex items-center gap-1.5 font-title font-extrabold text-xs sm:text-sm text-purple-100">
+          <span>💀</span>
+          <span id="hud-deaths">0</span>
+        </div>
+
+        <button id="audio-toggle-btn" onclick="toggleAudio()" title="Silenciar / Activar sonido" class="btn-troll px-2.5 sm:px-3 py-2 rounded-xl font-title text-xs sm:text-sm font-extrabold cursor-pointer">
+          🔊
+        </button>
+
+        <button id="fullscreen-toggle-btn" onclick="toggleBrowserFullscreen()" title="Pantalla Completa Nativa" class="btn-troll px-2.5 sm:px-3 py-2 rounded-xl font-title text-xs sm:text-sm font-extrabold cursor-pointer">
+          ⛶
+        </button>
+      </div>
+    </div>
+
+    <!-- Frase troll dinámica al morir o activar eventos -->
+    <div id="death-banner" class="pointer-events-none absolute top-16 sm:top-20 left-1/2 -translate-x-1/2 z-20 opacity-0 transition-opacity duration-200">
+      <div id="death-banner-text" class="bg-[#140028]/95 text-purple-100 border-2 border-purple-400/40 px-4 py-1.5 rounded-full font-title text-xs sm:text-sm font-bold tracking-wide shadow-lg whitespace-nowrap">
+        ¡Cuidado con el suelo!
+      </div>
+    </div>
+
+    <!-- Contenedor del Canvas Responsivo (100% del viewport) -->
+    <div id="canvas-wrapper" class="fixed inset-0 w-screen h-[100dvh]">
+      <canvas id="game-canvas" class="block w-full h-full"></canvas>
+    </div>
+
+    <!-- Controles Táctiles Ergonómicos (Móvil / Tablet / Pantalla Táctil) -->
+    <div id="touch-controls-bar" class="safe-bottom fixed bottom-0 inset-x-0 z-20 flex items-end justify-between pointer-events-none md:opacity-75 hover:opacity-100 transition-opacity">
+      <!-- Izquierda / Derecha -->
+      <div class="flex items-center gap-3 sm:gap-4 pointer-events-auto">
+        <button id="btn-left" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-white text-2xl sm:text-3xl font-black cursor-pointer" aria-label="Mover a la izquierda">
+          ◀
+        </button>
+        <button id="btn-right" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-2xl flex items-center justify-center text-white text-2xl sm:text-3xl font-black cursor-pointer" aria-label="Mover a la derecha">
+          ▶
+        </button>
+      </div>
+
+      <!-- Ayuda rápida en PC -->
+      <div id="controls-hint-bar" class="hidden lg:flex items-center gap-2 bg-[#240046]/75 border border-[#140028] px-4 py-1.5 rounded-xl text-xs font-semibold text-purple-200">
+        <span>Mover: A / D o ◀ / ▶</span>
+        <span>•</span>
+        <span>Saltar / Impulsar: W / ▲ / Espacio</span>
+        <span>•</span>
+        <span>Reiniciar: R</span>
+      </div>
+
+      <!-- Botón Saltar / Impulsar -->
+      <div class="pointer-events-auto">
+        <button id="btn-jump" class="touch-btn w-22 h-16 sm:w-24 sm:h-20 px-4 rounded-2xl flex items-center justify-center text-white font-title text-base sm:text-lg font-extrabold tracking-wider uppercase cursor-pointer" aria-label="Saltar">
+          SALTAR
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal de Nivel Completado (Niveles 1 al 9) -->
+    <div id="victory-modal" class="hidden fixed inset-0 z-40 bg-[#140028]/85 backdrop-blur-sm items-center justify-center px-5">
+      <div class="w-full max-w-md bg-[#3b0764] border-4 border-[#240046] rounded-2xl p-6 sm:p-8 text-center shadow-2xl">
+        <div class="w-16 h-16 mx-auto mb-4 bg-[#240046] rounded-2xl flex items-center justify-center border-2 border-purple-300/40 text-3xl">
+          🏆
+        </div>
+        <span id="victory-badge" class="text-xs font-extrabold uppercase tracking-[0.22em] text-purple-200 bg-[#240046] px-3 py-1 rounded-full">
+          ¡Siguiente nivel desbloqueado!
+        </span>
+        <h2 id="victory-title" class="font-title text-3xl sm:text-4xl font-black text-white mt-3 mb-2">
+          ¡NIVEL COMPLETADO!
+        </h2>
+        <p id="victory-subtitle" class="text-purple-200 text-sm sm:text-base mb-6">
+          Increíble, lograste cruzar todas las trampas.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <div class="bg-[#240046] border-2 border-[#140028] rounded-xl p-3">
+            <span class="block text-xs text-purple-300 uppercase font-bold">Muertes en Nivel</span>
+            <span id="victory-deaths" class="font-title text-2xl font-black text-white">0</span>
+          </div>
+          <div class="bg-[#240046] border-2 border-[#140028] rounded-xl p-3">
+            <span class="block text-xs text-purple-300 uppercase font-bold">Tiempo</span>
+            <span id="victory-time" class="font-title text-2xl font-black text-white">0.0s</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <button id="btn-next-level" onclick="goToNextLevel()" class="btn-troll w-full py-3.5 rounded-xl font-title text-lg font-extrabold uppercase tracking-wider cursor-pointer">
+            ▶ SIGUIENTE NIVEL
+          </button>
+          <button onclick="replayCurrentLevel()" class="btn-troll-secondary w-full py-3 rounded-xl font-title text-sm sm:text-base font-bold uppercase tracking-wider cursor-pointer">
+            ↻ REPETIR NIVEL
+          </button>
+          <button onclick="exitGameToMap()" class="text-purple-200 hover:text-white font-title text-xs sm:text-sm font-bold uppercase tracking-wider py-2 cursor-pointer">
+            VER MAPA DE NIVELES
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal Especial de Victoria Total (Al completar el Nivel 10) -->
+    <div id="grand-victory-modal" class="hidden fixed inset-0 z-40 bg-[#0a0a0a]/92 backdrop-blur-md items-center justify-center px-5">
+      <div class="w-full max-w-lg bg-[#140028] border-4 border-[#d4af37] rounded-3xl p-6 sm:p-9 text-center shadow-[0_0_50px_rgba(212,175,55,0.28)]">
+        <div class="w-20 h-20 mx-auto mb-4 bg-[#240046] rounded-2xl flex items-center justify-center border-2 border-[#d4af37] text-4xl">
+          👑
+        </div>
+        <span class="font-gold text-xs font-bold uppercase tracking-[0.26em] text-[#f3d06b] bg-black/50 border border-[#d4af37]/40 px-4 py-1 rounded-full">
+          EULER SCIENCE • CAMPAÑA COMPLETADA
+        </span>
+        <h2 class="font-title text-3xl sm:text-4xl font-black text-white mt-4 mb-2">
+          ¡MAESTRO DE LAS TRAMPAS!
+        </h2>
+        <p class="text-purple-200 text-sm sm:text-base mb-6 leading-relaxed">
+          ¡Felicidades! Has superado los <strong class="text-[#f3d06b]">10 niveles</strong> de <strong class="text-white">Level Troll</strong> creados por <span class="text-[#f3d06b] font-semibold">Euler Science</span>. Ningún piso falso, sierra ni gravedad invertida pudo detenerte.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3 mb-6">
+          <div class="bg-[#240046] border-2 border-[#d4af37]/40 rounded-xl p-3.5">
+            <span class="block text-xs text-[#f3d06b] uppercase font-bold">Muertes Totales (1-10)</span>
+            <span id="grand-total-deaths" class="font-title text-2xl sm:text-3xl font-black text-white">0</span>
+          </div>
+          <div class="bg-[#240046] border-2 border-[#d4af37]/40 rounded-xl p-3.5">
+            <span class="block text-xs text-[#f3d06b] uppercase font-bold">Tiempo Nivel 10</span>
+            <span id="grand-level10-time" class="font-title text-2xl sm:text-3xl font-black text-white">0.0s</span>
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-3">
+          <button onclick="exitGameToMap()" class="btn-troll w-full py-3.5 rounded-xl font-title text-base sm:text-lg font-extrabold uppercase tracking-wider border-[#d4af37] cursor-pointer">
+            VOLVER AL MAPA DE 10 NIVELES
+          </button>
+          <button onclick="openCreditsFromVictory()" class="btn-troll-secondary w-full py-3 rounded-xl font-title text-sm sm:text-base font-bold uppercase tracking-wider cursor-pointer">
+            VER CRÉDITOS DE EULER SCIENCE
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       4. PANTALLA DE CRÉDITOS (FONDO NEGRO #0A0A0A + ACENTOS DORADOS)
+       ========================================================= -->
+  <section id="credits-screen" class="hidden min-h-[100dvh] w-full bg-[#0a0a0a] text-white flex-col justify-between px-4 sm:px-8 py-8 sm:py-12 relative overflow-y-auto">
+    <div class="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_top,rgba(212,175,55,0.08),transparent_60%)]"></div>
+
+    <div class="relative z-10 w-full max-w-6xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-4 pb-6 border-b border-[#d4af37]/20">
+        <button onclick="backToMenu()" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#141414] hover:bg-[#1f1a10] text-[#f3d06b] border border-[#d4af37]/40 hover:border-[#d4af37] font-semibold text-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+          </svg>
+          VOLVER AL MENÚ
+        </button>
+
+        <span class="font-gold text-xs sm:text-sm tracking-[0.25em] uppercase text-[#d4af37]">
+          Créditos Oficiales
+        </span>
+      </div>
+
+      <!-- Bloque Central: Logo Euler Science STP 2026 + Nombre del Creador -->
+      <div class="my-10 sm:my-12 flex flex-col items-center text-center">
+        <!-- Emblema SVG de Alta Precisión: EULER SCIENCE - STP 2026 -->
+        <div class="w-56 h-56 sm:w-68 sm:h-68 md:w-72 md:h-72 mb-6 drop-shadow-[0_0_30px_rgba(212,175,55,0.22)]">
+          <svg viewBox="0 0 400 400" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f7dc79"/>
+                <stop offset="35%" stop-color="#d4af37"/>
+                <stop offset="70%" stop-color="#b58922"/>
+                <stop offset="100%" stop-color="#f2cf66"/>
+              </linearGradient>
+              <linearGradient id="navyGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                <stop offset="0%" stop-color="#0b192c"/>
+                <stop offset="100%" stop-color="#050c17"/>
+              </linearGradient>
+              <path id="topArc" d="M 95,180 A 105,105 0 0,1 305,180" />
+              <path id="bottomArc" d="M 88,215 A 112,112 0 0,0 312,215" />
+            </defs>
+
+            <circle cx="200" cy="200" r="192" fill="#060d18" stroke="url(#goldGrad)" stroke-width="4"/>
+            <circle cx="200" cy="200" r="172" fill="none" stroke="url(#goldGrad)" stroke-width="32"/>
+            <circle cx="200" cy="200" r="188" fill="none" stroke="#060d18" stroke-width="2.5"/>
+            <circle cx="200" cy="200" r="156" fill="url(#navyGrad)" stroke="#060d18" stroke-width="3"/>
+            <circle cx="200" cy="200" r="149" fill="none" stroke="url(#goldGrad)" stroke-width="1.5" stroke-dasharray="140 25"/>
+
+            <!-- Corona de laurel superior y Sigma -->
+            <g transform="translate(200, 28)">
+              <circle cx="0" cy="0" r="15" fill="#060d18" stroke="url(#goldGrad)" stroke-width="2"/>
+              <text x="0" y="6" text-anchor="middle" fill="url(#goldGrad)" font-family="Cinzel, serif" font-weight="900" font-size="18">Σ</text>
+              <path d="M -18,4 Q -28,-4 -22,-14 M -16,9 Q -29,4 -26,-7 M -13,13 Q -25,12 -25,2" stroke="#060d18" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+              <path d="M 18,4 Q 28,-4 22,-14 M 16,9 Q 29,4 26,-7 M 13,13 Q 25,12 25,2" stroke="#060d18" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+            </g>
+
+            <!-- Símbolos científicos alrededor del anillo dorado -->
+            <g fill="#060d18" font-family="Cinzel, serif" font-weight="800" font-size="14" text-anchor="middle">
+              <text transform="translate(115, 56) rotate(-32)">e = mc²</text>
+              <text transform="translate(55, 118) rotate(-58)" font-size="22">π</text>
+              <text transform="translate(42, 200) rotate(-90)">e = mc²</text>
+              <text transform="translate(65, 282) rotate(-122)">f(x)</text>
+
+              <text transform="translate(285, 56) rotate(32)">f(x)</text>
+              <text transform="translate(330, 96) rotate(48)" font-size="16">α</text>
+              <text transform="translate(354, 145) rotate(68)">H₂O</text>
+              <text transform="translate(362, 212) rotate(90)" font-size="18">Δ</text>
+              <text transform="translate(348, 272) rotate(115)" font-size="19">∞</text>
+              <text transform="translate(314, 322) rotate(138)" font-size="15">√x</text>
+            </g>
+
+            <!-- Texto curvo superior: EULER -->
+            <text fill="url(#goldGrad)" font-family="Cinzel, serif" font-weight="900" font-size="40" letter-spacing="4">
+              <textPath href="#topArc" startOffset="50%" text-anchor="middle">EULER</textPath>
+            </text>
+
+            <!-- Texto curvo inferior: SCIENCE -->
+            <text fill="url(#goldGrad)" font-family="Cinzel, serif" font-weight="900" font-size="34" letter-spacing="3">
+              <textPath href="#bottomArc" startOffset="50%" text-anchor="middle">SCIENCE</textPath>
+            </text>
+
+            <!-- 1. Izquierda: Regla, escuadra y compás geométrico -->
+            <g transform="translate(115, 200)" stroke="url(#goldGrad)" fill="none" stroke-width="2">
+              <rect x="-32" y="-36" width="10" height="68" rx="1"/>
+              <line x1="-32" y1="-24" x2="-27" y2="-24"/>
+              <line x1="-32" y1="-12" x2="-26" y2="-12"/>
+              <line x1="-32" y1="0" x2="-27" y2="0"/>
+              <line x1="-32" y1="12" x2="-26" y2="12"/>
+              <line x1="-32" y1="24" x2="-27" y2="24"/>
+              <circle cx="-4" cy="-26" r="4" fill="url(#goldGrad)"/>
+              <line x1="-4" y1="-22" x2="-20" y2="30" stroke-width="2.5"/>
+              <line x1="-4" y1="-22" x2="12" y2="30" stroke-width="2.5"/>
+              <path d="M -24,14 Q -4,24 16,14" stroke-width="1.5"/>
+            </g>
+
+            <!-- 2. Centro: Átomo con órbitas y electrones -->
+            <g transform="translate(200, 198)" stroke="url(#goldGrad)" fill="none">
+              <ellipse cx="0" cy="0" rx="44" ry="17" transform="rotate(-30)" stroke-width="2"/>
+              <ellipse cx="0" cy="0" rx="44" ry="17" transform="rotate(30)" stroke-width="2"/>
+              <ellipse cx="0" cy="0" rx="44" ry="17" transform="rotate(90)" stroke-width="2"/>
+              <circle cx="0" cy="0" r="8" fill="url(#goldGrad)"/>
+              <circle cx="-4" cy="-3" r="3" fill="#060d18"/>
+              <circle cx="4" cy="2" r="3" fill="#060d18"/>
+              <circle cx="-36" cy="-14" r="3.5" fill="url(#goldGrad)"/>
+              <circle cx="36" cy="-14" r="3.5" fill="url(#goldGrad)"/>
+              <circle cx="0" cy="43" r="3.5" fill="url(#goldGrad)"/>
+            </g>
+
+            <!-- 3. Derecha: Planeta, galaxia espiral y onda -->
+            <g transform="translate(286, 196)" stroke="url(#goldGrad)" fill="none">
+              <circle cx="-14" cy="-30" r="6" fill="url(#goldGrad)"/>
+              <ellipse cx="-14" cy="-30" rx="13" ry="3.5" transform="rotate(-22 -14 -30)" stroke-width="1.5"/>
+              <circle cx="2" cy="0" r="4" fill="url(#goldGrad)"/>
+              <path d="M 2,0 C 10,-10 22,-4 18,8 C 14,20 -8,22 -16,10 C -24,-4 -12,-24 8,-22" stroke-width="1.8" stroke-linecap="round"/>
+              <circle cx="24" cy="4" r="3.5" fill="url(#goldGrad)"/>
+              <path d="M -26,34 Q -19,24 -12,34 T 2,34 T 16,34 T 30,34" stroke-width="2" stroke-linecap="round"/>
+            </g>
+
+            <!-- Cinta inferior: STP 2026 -->
+            <g transform="translate(200, 342)">
+              <path d="M -98,-12 L -74,-18 L -74,6 L -104,12 L -94,0 Z" fill="url(#goldGrad)" stroke="#060d18" stroke-width="2"/>
+              <path d="M 98,-12 L 74,-18 L 74,6 L 104,12 L 94,0 Z" fill="url(#goldGrad)" stroke="#060d18" stroke-width="2"/>
+              <path d="M -82,-20 Q 0,-8 82,-20 L 76,6 Q 0,18 -76,6 Z" fill="url(#goldGrad)" stroke="#060d18" stroke-width="2.5"/>
+              <text x="0" y="0" text-anchor="middle" fill="#060d18" font-family="Inter, sans-serif" font-weight="900" font-size="14" letter-spacing="1.5">STP 2026</text>
+            </g>
+
+            <!-- Medallón inferior con integral y símbolos griegos -->
+            <g transform="translate(200, 373)">
+              <text x="-44" y="2" text-anchor="middle" fill="#060d18" font-family="Cinzel, serif" font-weight="800" font-size="16">φ</text>
+              <circle cx="0" cy="-2" r="17" fill="url(#goldGrad)" stroke="#060d18" stroke-width="2.5"/>
+              <text x="0" y="5" text-anchor="middle" fill="#060d18" font-family="Cinzel, serif" font-weight="900" font-size="22">∫</text>
+              <text x="44" y="2" text-anchor="middle" fill="#060d18" font-family="Cinzel, serif" font-weight="800" font-size="16">γ</text>
+            </g>
+          </svg>
+        </div>
+
+        <span class="text-xs sm:text-sm uppercase tracking-[0.28em] text-[#d4af37] font-bold mb-2">
+          Creador y Desarrollador
+        </span>
+        <h2 class="font-gold text-2xl sm:text-4xl md:text-5xl font-bold text-white tracking-wide mb-2">
+          John Anderson Huanca Mamani
+        </h2>
+        <p class="text-neutral-400 text-sm sm:text-base max-w-xl">
+          Fundador de <span class="text-[#f3d06b] font-semibold">Euler Science • STP 2026</span>
+        </p>
+      </div>
+
+      <!-- Sección: Los 4 Pilares de Euler Science -->
+      <div class="mt-8 sm:mt-12 bg-[#0f0f0f] border border-[#d4af37]/20 rounded-2xl p-6 sm:p-10 shadow-2xl">
+        <div class="flex items-center gap-3 mb-3">
+          <span class="w-2.5 h-6 bg-[#d4af37] rounded-xs inline-block shrink-0"></span>
+          <h3 class="font-gold text-lg sm:text-2xl font-bold tracking-wider uppercase text-white">
+            UN ECOSISTEMA DE CREACIÓN, TECNOLOGÍA Y COMERCIO
+          </h3>
+          <div class="hidden md:block flex-1 h-[1px] bg-gradient-to-r from-[#d4af37]/40 to-transparent ml-4"></div>
+        </div>
+
+        <p class="text-neutral-300 text-sm sm:text-base mb-8">
+          A qué nos dedicamos: Nuestra empresa abarca cuatro pilares fundamentales diseñados para ofrecer calidad e innovación.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          <article class="pillar-card rounded-xl p-6 flex flex-col">
+            <span class="font-gold italic text-2xl sm:text-3xl font-bold text-[#d4af37] mb-3">01</span>
+            <h4 class="font-gold text-lg font-bold text-white leading-snug mb-3">
+              Desarrollo y Publicación de Juegos
+            </h4>
+            <p class="text-neutral-300 text-sm leading-relaxed">
+              Creamos experiencias interactivas y damos espacio a creadores independientes para publicar y difundir sus títulos.
+            </p>
+          </article>
+
+          <article class="pillar-card rounded-xl p-6 flex flex-col">
+            <span class="font-gold italic text-2xl sm:text-3xl font-bold text-[#d4af37] mb-3">02</span>
+            <h4 class="font-gold text-lg font-bold text-white leading-snug mb-3">
+              Diseño Web para Negocios
+            </h4>
+            <p class="text-neutral-300 text-sm leading-relaxed">
+              Construimos páginas web profesionales y modernas para que empresas y emprendedores destaquen en el mundo digital.
+            </p>
+          </article>
+
+          <article class="pillar-card rounded-xl p-6 flex flex-col">
+            <span class="font-gold italic text-2xl sm:text-3xl font-bold text-[#d4af37] mb-3">03</span>
+            <h4 class="font-gold text-lg font-bold text-white leading-snug mb-3">
+              Sello Editorial y Libros
+            </h4>
+            <p class="text-neutral-300 text-sm leading-relaxed">
+              Producimos y editamos libros, material educativo y obras ilustradas con identidad propia.
+            </p>
+          </article>
+
+          <article class="pillar-card rounded-xl p-6 flex flex-col">
+            <span class="font-gold italic text-2xl sm:text-3xl font-bold text-[#d4af37] mb-3">04</span>
+            <h4 class="font-gold text-lg font-bold text-white leading-snug mb-3">
+              Comercialización de Productos
+            </h4>
+            <p class="text-neutral-300 text-sm leading-relaxed">
+              Ofrecemos una línea seleccionada de productos pensados para cubrir distintas necesidades con garantía y estilo.
+            </p>
+          </article>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-neutral-800 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <p class="text-neutral-200 text-sm sm:text-base text-center sm:text-left">
+            ¿Te interesa alguno? Escríbeme al
+            <a href="https://wa.me/51927856121" target="_blank" rel="noopener noreferrer" class="text-[#f3d06b] hover:text-white font-bold underline decoration-[#d4af37] underline-offset-4 ml-1 transition">
+              927 856 121
+            </a>.
+          </p>
+
+          <button onclick="backToMenu()" class="btn-troll px-6 py-3 rounded-xl font-title text-sm sm:text-base font-extrabold uppercase tracking-wider cursor-pointer">
+            VOLVER AL MENÚ
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =========================================================
+       LÓGICA DE NAVEGACIÓN, PANTALLA COMPLETA Y MOTOR DE 10 NIVELES
+       ========================================================= -->
+  <script>
+    const loadingTips = [
+      "Calibrando pisos falsos...",
+      "Escondiendo pinchos cerca de la meta...",
+      "Aflojando bloques del techo...",
+      "Cargando los 10 niveles de Euler Science..."
+    ];
+
+    /* =========================================================================
+       PANTALLA COMPLETA NATIVA DEL NAVEGADOR (FULLSCREEN API) + MODO IN-GAME
+       ========================================================================= */
+    function toggleBrowserFullscreen() {
+      try {
+        const docEl = document.documentElement;
+        const isFull = document.fullscreenElement || document.webkitFullscreenElement;
+        if (!isFull) {
+          if (docEl.requestFullscreen) {
+            docEl.requestFullscreen().catch(() => {});
+          } else if (docEl.webkitRequestFullscreen) {
+            docEl.webkitRequestFullscreen();
+          }
+        } else {
+          if (document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {});
+          } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+          }
+        }
+      } catch (e) {}
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (gameState.running) resizeCanvas();
+    });
+
+    /* =========================================================================
+       PERSISTENCIA DE PROGRESO (DESBLOQUEO SECUENCIAL 1 AL 10 EN LOCALSTORAGE)
+       ========================================================================= */
+    const STORAGE_KEY = 'level_troll_euler_progress_v1';
+
+    const LEVEL_CATALOG = [
+      { id: 1, name: "Primeros Pasos", desc: "Pisos falsos, bloques del techo y una puerta tímida." },
+      { id: 2, name: "Abismo Móvil", desc: "5 plataformas que suben y bajan sobre el vacío." },
+      { id: 3, name: "Escalera Rusa", desc: "Salto potenciado y un peldaño con pincho al azar." },
+      { id: 4, name: "Persecución Mortal", desc: "Una sierra gigante te persigue desde el primer segundo." },
+      { id: 5, name: "Campo Minado", desc: "Monedas bomba que cambian de lugar cada vez que mueres." },
+      { id: 6, name: "Puerta Traidora", desc: "Cuando llegas a la meta... la puerta vuelve al inicio." },
+      { id: 7, name: "Gravedad Cero", desc: "Flota sin gravedad esquivando disparos frontales." },
+      { id: 8, name: "Laberinto Explosivo", desc: "Sube hasta la cima evitando las monedas trampa." },
+      { id: 9, name: "Francotirador y Gravedad", desc: "Mira láser roja desde el cielo (2s), gravedad invertida y sierra." },
+      { id: 10, name: "El Juicio Final de Euler", desc: "Todas las mecánicas reunidas, francotirador aéreo y un misil sorpresa final." }
+    ];
+
+    let progressData = {
+      unlockedLevel: 1,
+      completedLevels: [],
+      totalDeaths: 0
+    };
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          progressData.unlockedLevel = Math.min(10, Math.max(1, Number(parsed.unlockedLevel) || 1));
+          progressData.completedLevels = Array.isArray(parsed.completedLevels) ? parsed.completedLevels : [];
+          progressData.totalDeaths = Math.max(0, Number(parsed.totalDeaths) || 0);
+        }
+      } catch (e) {}
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(progressData));
+      } catch (e) {}
+    }
+
+    // Pantalla de carga inicial
+    window.addEventListener('DOMContentLoaded', () => {
+      loadProgress();
+      const loadingScreen = document.getElementById('loading-screen');
+      const menuScreen = document.getElementById('menu-screen');
+      const loadingBar = document.getElementById('loading-bar');
+      const loadingPercent = document.getElementById('loading-percent');
+      const loadingTip = document.getElementById('loading-tip');
+
+      let progress = 0;
+      const interval = setInterval(() => {
+        if (progress < 88) {
+          progress += Math.floor(Math.random() * 14) + 8;
+          if (progress > 88) progress = 89;
+        } else if (progress === 89) {
+          loadingTip.textContent = "Espera... ¿se trabó? ¡No, ya casi!";
+          progress = 90;
+        } else {
+          progress += 5;
+        }
+
+        if (progress >= 100) {
+          progress = 100;
+          clearInterval(interval);
+          loadingBar.style.width = '100%';
+          loadingPercent.textContent = '100%';
+
+          setTimeout(() => {
+            loadingScreen.classList.add('opacity-0');
+            setTimeout(() => {
+              loadingScreen.classList.add('hidden');
+              menuScreen.classList.remove('hidden');
+              menuScreen.classList.add('flex');
+            }, 350);
+          }, 200);
+        } else {
+          loadingBar.style.width = progress + '%';
+          loadingPercent.textContent = progress + '%';
+          if (progress < 88) {
+            const tipIndex = Math.min(Math.floor(progress / 25), loadingTips.length - 1);
+            loadingTip.textContent = loadingTips[tipIndex];
+          }
+        }
+      }, 95);
+
+      setupControls();
+    });
+
+    // Cambiar entre pantallas
+    function hideAllScreens() {
+      document.body.classList.remove('in-game');
+      const screens = ['menu-screen', 'map-screen', 'game-screen', 'credits-screen'];
+      screens.forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      });
+    }
+
+    function openLevelMap() {
+      stopGameLoop();
+      hideAllScreens();
+      cancelResetProgress();
+      renderLevelMap();
+      const mapScreen = document.getElementById('map-screen');
+      mapScreen.classList.remove('hidden');
+      mapScreen.classList.add('flex');
+    }
+
+    function openCreditsScreen() {
+      stopGameLoop();
+      hideAllScreens();
+      const credits = document.getElementById('credits-screen');
+      credits.classList.remove('hidden');
+      credits.classList.add('flex');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openCreditsFromVictory() {
+      document.getElementById('grand-victory-modal').classList.add('hidden');
+      document.getElementById('grand-victory-modal').classList.remove('flex');
+      openCreditsScreen();
+    }
+
+    function backToMenu() {
+      stopGameLoop();
+      hideAllScreens();
+      const menu = document.getElementById('menu-screen');
+      menu.classList.remove('hidden');
+      menu.classList.add('flex');
+    }
+
+    function exitGameToMap() {
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('victory-modal').classList.remove('flex');
+      document.getElementById('grand-victory-modal').classList.add('hidden');
+      document.getElementById('grand-victory-modal').classList.remove('flex');
+      openLevelMap();
+    }
+
+    /* =========================================================================
+       RENDERIZADO E INTERACCIÓN DEL MAPA DE NIVELES (1 AL 10)
+       ========================================================= */
+    function renderLevelMap() {
+      const grid = document.getElementById('level-map-grid');
+      grid.innerHTML = '';
+
+      document.getElementById('map-progress-count').textContent = `${progressData.completedLevels.length} / 10`;
+      document.getElementById('map-total-deaths').textContent = progressData.totalDeaths;
+
+      const currentMeta = LEVEL_CATALOG[progressData.unlockedLevel - 1] || LEVEL_CATALOG[0];
+      updateMapStatusBar(
+        progressData.completedLevels.includes(currentMeta.id) ? 'NIVEL COMPLETADO' : 'SIGUIENTE RETO',
+        `Nivel ${currentMeta.id}: ${currentMeta.name}`,
+        currentMeta.desc
+      );
+
+      LEVEL_CATALOG.forEach((lvl) => {
+        const isCompleted = progressData.completedLevels.includes(lvl.id);
+        const isUnlocked = lvl.id <= progressData.unlockedLevel;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+
+        let stateClass = 'map-node-locked';
+        if (isCompleted) {
+          stateClass = 'map-node-completed';
+        } else if (isUnlocked) {
+          stateClass = 'map-node-unlocked';
+        }
+
+        btn.className = `${stateClass} rounded-2xl p-3.5 sm:p-4 flex flex-col items-center justify-center relative min-h-[96px] sm:min-h-[112px]`;
+
+        if (isUnlocked) {
+          btn.innerHTML = `
+            <span class="text-[10px] font-extrabold uppercase tracking-widest ${isCompleted ? 'text-purple-200' : 'text-purple-300'} mb-1">
+              ${isCompleted ? '★ LISTO' : 'JUGAR'}
+            </span>
+            <span class="font-title text-2xl sm:text-3xl font-black leading-none">${lvl.id}</span>
+            <span class="text-[11px] font-bold mt-1.5 line-clamp-1 opacity-90">${lvl.name}</span>
+          `;
+
+          btn.addEventListener('mouseenter', () => {
+            updateMapStatusBar(
+              isCompleted ? 'NIVEL COMPLETADO' : 'NIVEL DESBLOQUEADO',
+              `Nivel ${lvl.id}: ${lvl.name}`,
+              lvl.desc
+            );
+          });
+
+          btn.addEventListener('click', () => {
+            playSound('jump');
+            startLevel(lvl.id);
+          });
+        } else {
+          btn.innerHTML = `
+            <svg class="w-5 h-5 mb-1 opacity-80" fill="currentColor" viewBox="0 0 20 20">
+              <path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/>
+            </svg>
+            <span class="font-title text-xl sm:text-2xl font-black leading-none opacity-75">${lvl.id}</span>
+            <span class="text-[10px] font-bold uppercase tracking-wider mt-1.5 opacity-70">Bloqueado</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            playSound('trap');
+            updateMapStatusBar(
+              'NIVEL BLOQUEADO 🔒',
+              `Nivel ${lvl.id}: ${lvl.name}`,
+              `Completa primero el Nivel ${lvl.id - 1} para abrir esta puerta.`
+            );
+          });
+        }
+
+        grid.appendChild(btn);
+      });
+    }
+
+    function updateMapStatusBar(tag, title, hint) {
+      document.getElementById('map-selected-tag').textContent = tag;
+      document.getElementById('map-selected-title').textContent = title;
+      document.getElementById('map-selected-hint').textContent = hint;
+    }
+
+    function requestResetProgress() {
+      const box = document.getElementById('reset-confirm-box');
+      box.classList.remove('hidden');
+      box.classList.add('flex');
+    }
+
+    function cancelResetProgress() {
+      const box = document.getElementById('reset-confirm-box');
+      box.classList.add('hidden');
+      box.classList.remove('flex');
+    }
+
+    function confirmResetProgress() {
+      progressData = {
+        unlockedLevel: 1,
+        completedLevels: [],
+        totalDeaths: 0
+      };
+      saveProgress();
+      cancelResetProgress();
+      playSound('trap');
+      renderLevelMap();
+    }
+
+    function triggerTrollEasterEgg() {
+      const toast = document.getElementById('troll-toast');
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    function pokePlayer() {
+      const toast = document.getElementById('troll-toast');
+      toast.textContent = "¡Ey! No me empujes hacia los pinchos morados.";
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+        setTimeout(() => {
+          toast.textContent = "¡Ja! Ese botón no hace nada... igual que el suelo del Nivel 1.";
+        }, 300);
+      }, 2400);
+    }
+
+    /* =========================================================================
+       SISTEMA DE AUDIO SINTETIZADO (WEB AUDIO API)
+       ========================================================================= */
+    let audioCtx = null;
+    let soundEnabled = true;
+
+    function initAudio() {
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function toggleAudio() {
+      soundEnabled = !soundEnabled;
+      document.getElementById('audio-toggle-btn').textContent = soundEnabled ? '🔊' : '🔇';
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      initAudio();
+      if (!audioCtx) return;
+
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      if (type === 'jump') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.11);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'trap') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(160, now);
+        osc.frequency.exponentialRampToValueAtTime(65, now + 0.18);
+        gain.gain.setValueAtTime(0.09, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+        osc.start(now);
+        osc.stop(now + 0.19);
+      } else if (type === 'death') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.linearRampToValueAtTime(55, now + 0.28);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else if (type === 'trollDoor') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(380, now);
+        osc.frequency.setValueAtTime(480, now + 0.08);
+        osc.frequency.setValueAtTime(620, now + 0.16);
+        gain.gain.setValueAtTime(0.11, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      } else if (type === 'win') {
+        osc.type = 'triangle';
+        const notes = [440, 554.37, 659.25, 880];
+        notes.forEach((freq, idx) => {
+          osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        });
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+    }
+
+    /* =========================================================================
+       MOTOR DEL JUEGO — CAMPAÑA COMPLETA DE 10 NIVELES
+       ========================================================================= */
+    const canvas = document.getElementById('game-canvas');
+    const ctx = canvas.getContext('2d');
+
+    const LOGICAL_HEIGHT = 600;
+    let levelWidth = 3450;
+    let levelHeight = 600;
+    let logicalWidth = 1000;
+    let scaleRatio = 1;
+
+    let animFrameId = null;
+    let gameState = {
+      running: false,
+      currentLevel: 1,
+      deaths: 0,
+      levelStartTime: 0,
+      respawnTimer: 0,
+      shakeTimer: 0,
+      shakeIntensity: 0,
+      cameraX: 0,
+      cameraY: 0,
+      won: false,
+      zeroGravity: false,
+      gravityInverted: false,
+      controlsInverted: false,
+      jumpMultiplier: 1,
+      doorTeleportedToStart: false,
+      startX: 85,
+      startY: 400,
+      supportedByMovingPlatform: null,
+      prevPlayerBottom: 438
+    };
+
+    const keys = {
+      left: false,
+      right: false,
+      up: false,
+      down: false,
+      jump: false,
+      jumpPressed: false
+    };
+
+    const player = {
+      x: 85,
+      y: 400,
+      w: 28,
+      h: 38,
+      vx: 0,
+      vy: 0,
+      speed: 340,
+      jumpForce: -650,
+      gravity: 1680,
+      grounded: false,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      facing: 1,
+      dead: false,
+      squashX: 1,
+      squashY: 1
+    };
+
+    let platforms = [];
+    let movingPlatforms = [];
+    let fallingCeilings = [];
+    let spikes = [];
+    let coins = [];
+    let saws = [];
+    let turrets = [];
+    let projectiles = [];
+    let portals = [];
+    let worldHints = [];
+    let particles = [];
+    let goalDoor = null;
+
+    let sniperState = {
+      active: false,
+      shotsFired: 0,
+      maxShots: 55,
+      cooldown: 0.45,
+      aiming: false,
+      aimTimer: 0,
+      aimDuration: 2.0,
+      lockX: 0,
+      lockY: 0,
+      skyX: 0,
+      skyY: -60
+    };
+    let sniperBullets = [];
+    let finalMissile = null;
+    let previousBombIndices = [];
+
+    const trollQuotes = [
+      "¡Ese piso tenía fecha de caducidad!",
+      "Mira arriba antes de correr...",
+      "¿Pensaste que era un salto normal?",
+      "¡La gravedad siempre gana!",
+      "Un paso más... ¡y al vacío!",
+      "¡La puerta también quiere jugar!",
+      "¡Casi! Inténtalo de nuevo."
+    ];
+
+    function resizeCanvas() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(w * dpr));
+      canvas.height = Math.max(1, Math.floor(h * dpr));
+      scaleRatio = canvas.height / LOGICAL_HEIGHT;
+      logicalWidth = canvas.width / scaleRatio;
+    }
+
+    window.addEventListener('resize', () => {
+      if (gameState.running) resizeCanvas();
+    });
+
+    function setupControls() {
+      // Teclado (PC)
+      window.addEventListener('keydown', (e) => {
+        if (!gameState.running) return;
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') keys.left = true;
+        if (code === 'ArrowRight' || code === 'KeyD') keys.right = true;
+        if (code === 'ArrowDown' || code === 'KeyS') keys.down = true;
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          if (!keys.jump) keys.jumpPressed = true;
+          keys.jump = true;
+          keys.up = true;
+          if (code === 'Space') e.preventDefault();
+        }
+        if (code === 'KeyR') {
+          resetCurrentLevel(true);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        const code = e.code;
+        if (code === 'ArrowLeft' || code === 'KeyA') keys.left = false;
+        if (code === 'ArrowRight' || code === 'KeyD') keys.right = false;
+        if (code === 'ArrowDown' || code === 'KeyS') keys.down = false;
+        if (code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+          keys.jump = false;
+          keys.up = false;
+        }
+      });
+
+      window.addEventListener('blur', clearAllInputs);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearAllInputs();
+      });
+
+      // Botones multitáctiles en pantalla (Celular / Tablet / Pointer)
+      const bindTouchBtn = (id, keyName, isJump = false) => {
+        const btn = document.getElementById(id);
+        const startPress = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          initAudio();
+          if (isJump && !keys.jump) keys.jumpPressed = true;
+          keys[keyName] = true;
+          if (isJump) keys.up = true;
+          btn.classList.add('pressed');
+        };
+        const endPress = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          keys[keyName] = false;
+          if (isJump) keys.up = false;
+          btn.classList.remove('pressed');
+        };
+        btn.addEventListener('pointerdown', startPress);
+        btn.addEventListener('pointerup', endPress);
+        btn.addEventListener('pointerleave', endPress);
+        btn.addEventListener('pointercancel', endPress);
+      };
+
+      bindTouchBtn('btn-left', 'left', false);
+      bindTouchBtn('btn-right', 'right', false);
+      bindTouchBtn('btn-jump', 'jump', true);
+    }
+
+    function clearAllInputs() {
+      keys.left = false;
+      keys.right = false;
+      keys.up = false;
+      keys.down = false;
+      keys.jump = false;
+      keys.jumpPressed = false;
+      ['btn-left', 'btn-right', 'btn-jump'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('pressed');
+      });
+    }
+
+    function startLevel(levelNumber) {
+      if (levelNumber > progressData.unlockedLevel) return;
+      initAudio();
+      clearAllInputs();
+      hideAllScreens();
+
+      // Activar modo pantalla completa del navegador (100vw x 100dvh)
+      document.body.classList.add('in-game');
+      const gameScreen = document.getElementById('game-screen');
+      gameScreen.classList.remove('hidden');
+      gameScreen.classList.add('flex');
+
+      gameState.currentLevel = levelNumber;
+      gameState.deaths = 0;
+      gameState.levelStartTime = performance.now();
+      gameState.won = false;
+      previousBombIndices = [];
+
+      const meta = LEVEL_CATALOG[levelNumber - 1];
+      document.getElementById('hud-level-badge').textContent = `NIVEL ${levelNumber}`;
+      document.getElementById('hud-level-name').textContent = meta ? meta.name : '';
+      updateDeathsHUD();
+
+      resizeCanvas();
+      buildLevelEntities(levelNumber);
+      resetPlayerPosition();
+
+      gameState.running = true;
+      lastTimestamp = performance.now();
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function replayCurrentLevel() {
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('victory-modal').classList.remove('flex');
+      gameState.deaths = 0;
+      gameState.levelStartTime = performance.now();
+      gameState.won = false;
+      updateDeathsHUD();
+      buildLevelEntities(gameState.currentLevel);
+      resetPlayerPosition();
+    }
+
+    function goToNextLevel() {
+      document.getElementById('victory-modal').classList.add('hidden');
+      document.getElementById('victory-modal').classList.remove('flex');
+      const next = Math.min(10, gameState.currentLevel + 1);
+      startLevel(next);
+    }
+
+    function stopGameLoop() {
+      gameState.running = false;
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+    }
+
+    function resetCurrentLevel(manual = false) {
+      if (gameState.won) return;
+      if (manual) {
+        gameState.deaths++;
+        progressData.totalDeaths++;
+        saveProgress();
+        updateDeathsHUD();
+        playSound('trap');
+      }
+      buildLevelEntities(gameState.currentLevel);
+      resetPlayerPosition();
+    }
+
+    function resetPlayerPosition() {
+      clearAllInputs();
+      player.x = gameState.startX;
+      player.y = gameState.startY;
+      player.vx = 0;
+      player.vy = 0;
+      player.grounded = false;
+      player.coyoteTimer = 0;
+      player.jumpBufferTimer = 0;
+      player.dead = false;
+      player.facing = 1;
+      player.squashX = 1;
+      player.squashY = 1;
+      gameState.supportedByMovingPlatform = null;
+      gameState.prevPlayerBottom = player.y + player.h;
+      gameState.cameraX = levelWidth < logicalWidth ? (levelWidth - logicalWidth) / 2 : Math.max(0, player.x - logicalWidth * 0.34);
+      gameState.cameraY = Math.max(0, Math.min(Math.max(0, levelHeight - LOGICAL_HEIGHT), player.y - LOGICAL_HEIGHT * 0.55));
+      gameState.respawnTimer = 0;
+
+      const jumpBtn = document.getElementById('btn-jump');
+      jumpBtn.textContent = gameState.zeroGravity ? 'IMPULSO' : 'SALTAR';
+    }
+
+    /* =========================================================================
+       CONSTRUCTOR DE LOS 10 NIVELES DE EULER SCIENCE
+       ========================================================================= */
+    function buildLevelEntities(lvl) {
+      platforms = [];
+      movingPlatforms = [];
+      fallingCeilings = [];
+      spikes = [];
+      coins = [];
+      saws = [];
+      turrets = [];
+      projectiles = [];
+      portals = [];
+      worldHints = [];
+      particles = [];
+      sniperBullets = [];
+      finalMissile = null;
+      sniperState = {
+        active: false,
+        shotsFired: 0,
+        maxShots: 55,
+        cooldown: 0.45,
+        aiming: false,
+        aimTimer: 0,
+        aimDuration: 2.0,
+        lockX: 0,
+        lockY: 0,
+        skyX: 0,
+        skyY: -60
+      };
+
+      levelWidth = 3450;
+      levelHeight = 600;
+      gameState.zeroGravity = false;
+      gameState.gravityInverted = false;
+      gameState.controlsInverted = false;
+      gameState.jumpMultiplier = 1;
+      gameState.doorTeleportedToStart = false;
+      gameState.startX = 85;
+      gameState.startY = 400;
+
+      platforms.push({ x: -40, y: -400, w: 40, h: 1600, type: 'solid' });
+
+      if (lvl === 1) {
+        levelWidth = 4230;
+        platforms.push(
+          { x: 0, y: 460, w: 340, h: 180, type: 'solid' },
+          { x: 340, y: 460, w: 110, h: 180, type: 'fallFloor', delay: 0.14, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 450, y: 460, w: 110, h: 180, type: 'fallFloor', delay: 0.10, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 560, y: 460, w: 230, h: 180, type: 'solid' },
+          { x: 790, y: 460, w: 470, h: 180, type: 'solid' },
+          { x: 1260, y: 410, w: 160, h: 230, type: 'solid' },
+          { x: 1490, y: 390, w: 130, h: 32, type: 'solid' },
+          { x: 1690, y: 365, w: 135, h: 32, type: 'fallFloor', delay: 0.08, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 1895, y: 390, w: 230, h: 250, type: 'solid' },
+          { x: 2125, y: 440, w: 280, h: 200, type: 'solid' },
+          { x: 2405, y: 440, w: 135, h: 200, type: 'fallFloor', delay: 0.07, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2540, y: 440, w: 210, h: 200, type: 'solid' },
+          { x: 2750, y: 440, w: 170, h: 200, type: 'solid' },
+          { x: 2920, y: 440, w: 145, h: 200, type: 'doorTrapFloor', triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 3145, y: 415, w: 240, h: 225, type: 'solid' },
+          { x: 3455, y: 395, w: 340, h: 245, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 760, y: 0, w: 540, h: 75, triggerX: -9999, triggered: false, falling: false, vy: 0, staticRoof: true },
+          { x: 870, y: 75, w: 95, h: 135, triggerX: 835, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 1065, y: 75, w: 105, h: 145, triggerX: 1030, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2125, y: 0, w: 625, h: 70, triggerX: -9999, triggered: false, falling: false, vy: 0, staticRoof: true },
+          { x: 2175, y: 70, w: 72, h: 130, triggerX: 2135, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2265, y: 70, w: 72, h: 130, triggerX: 2210, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2355, y: 70, w: 72, h: 130, triggerX: 2285, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2610, y: 70, w: 95, h: 145, triggerX: 2575, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        spikes.push(
+          { x: 675, y: 442, w: 48, h: 18, hidden: false, currentH: 18, triggerX: -9999 },
+          { x: 2015, y: 372, w: 54, h: 18, hidden: true, currentH: 0, triggerX: 1965 }
+        );
+
+        goalDoor = { x: 2965, y: 374, w: 44, h: 66, targetX: 2965, targetY: 374, trolled: false, mode: 'retreat', triggerDist: 95, nextX: 3630, nextY: 329 };
+        worldHints.push(
+          { text: 'AVANZA →', x: 180, y: 390 },
+          { text: 'TODO ES NORMAL AQUÍ...', x: 950, y: 340 },
+          { text: '¡CASI LLEGAS!', x: 2830, y: 360 }
+        );
+
+      } else if (lvl === 2) {
+        levelWidth = 3950;
+        platforms.push(
+          { x: 0, y: 450, w: 320, h: 190, type: 'solid' },
+          { x: 1620, y: 410, w: 420, h: 230, type: 'solid' },
+          { x: 2040, y: 410, w: 120, h: 230, type: 'fallFloor', delay: 0.11, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2240, y: 385, w: 140, h: 28, type: 'solid' },
+          { x: 2460, y: 360, w: 130, h: 28, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2670, y: 395, w: 360, h: 245, type: 'solid' },
+          { x: 3110, y: 370, w: 240, h: 270, type: 'solid' },
+          { x: 3420, y: 350, w: 380, h: 290, type: 'solid' }
+        );
+
+        movingPlatforms.push(
+          { x: 390, y: 390, w: 140, h: 28, baseX: 390, baseY: 375, rangeX: 0, rangeY: 85, speed: 2.1, phase: 0, dx: 0, dy: 0 },
+          { x: 630, y: 340, w: 140, h: 28, baseX: 630, baseY: 350, rangeX: 0, rangeY: 95, speed: 2.4, phase: 1.5, dx: 0, dy: 0 },
+          { x: 870, y: 380, w: 135, h: 28, baseX: 870, baseY: 365, rangeX: 0, rangeY: 100, speed: 2.6, phase: 3.0, dx: 0, dy: 0 },
+          { x: 1110, y: 330, w: 135, h: 28, baseX: 1110, baseY: 355, rangeX: 0, rangeY: 90, speed: 2.3, phase: 0.8, dx: 0, dy: 0 },
+          { x: 1350, y: 370, w: 135, h: 28, baseX: 1350, baseY: 370, rangeX: 0, rangeY: 95, speed: 2.7, phase: 2.2, dx: 0, dy: 0 }
+        );
+
+        fallingCeilings.push(
+          { x: 1620, y: 0, w: 420, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 1710, y: 65, w: 90, h: 130, triggerX: 1675, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 1870, y: 65, w: 90, h: 130, triggerX: 1835, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2670, y: 0, w: 360, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 2810, y: 65, w: 95, h: 135, triggerX: 2770, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        goalDoor = { x: 3610, y: 284, w: 44, h: 66, targetX: 3610, targetY: 284, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: '5 ASCENSORES SIN FRENOS', x: 540, y: 210 },
+          { text: '¡EL SUELO SIGUE MINTIENDO!', x: 2150, y: 270 }
+        );
+
+      } else if (lvl === 3) {
+        levelWidth = 4080;
+        gameState.jumpMultiplier = 1.38;
+
+        platforms.push({ x: 0, y: 490, w: 320, h: 150, type: 'solid' });
+
+        const stepCount = 9;
+        const stepW = 105;
+        const startStepX = 320;
+        const startStepY = 450;
+        const stepRise = 36;
+        const randomTrapStep = 2 + Math.floor(Math.random() * 6);
+
+        for (let i = 0; i < stepCount; i++) {
+          const sx = startStepX + i * stepW;
+          const sy = startStepY - i * stepRise;
+          platforms.push({ x: sx, y: sy, w: stepW, h: 600 - sy + 40, type: 'solid' });
+
+          if (i === randomTrapStep) {
+            spikes.push({
+              x: sx + 22,
+              y: sy - 18,
+              w: 60,
+              h: 18,
+              hidden: true,
+              currentH: 0,
+              triggerX: sx - 18
+            });
+          }
+        }
+
+        const topX = startStepX + stepCount * stepW;
+        const topY = startStepY - (stepCount - 1) * stepRise;
+        platforms.push({ x: topX, y: topY, w: 310, h: 640 - topY, type: 'solid' });
+
+        fallingCeilings.push(
+          { x: topX, y: 0, w: 310, h: 40, triggerX: -9999, staticRoof: true },
+          { x: topX + 120, y: 40, w: 90, h: 75, triggerX: topX + 70, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        movingPlatforms.push(
+          { x: topX + 390, y: 230, w: 130, h: 26, baseX: topX + 390, baseY: 250, rangeX: 0, rangeY: 105, speed: 2.6, phase: 0, dx: 0, dy: 0 },
+          { x: topX + 630, y: 310, w: 130, h: 26, baseX: topX + 630, baseY: 290, rangeX: 0, rangeY: 115, speed: 3.0, phase: 1.7, dx: 0, dy: 0 },
+          { x: topX + 870, y: 260, w: 130, h: 26, baseX: topX + 870, baseY: 270, rangeX: 0, rangeY: 100, speed: 2.8, phase: 3.1, dx: 0, dy: 0 }
+        );
+
+        const endBridgeX = topX + 1090;
+        platforms.push(
+          { x: endBridgeX, y: 330, w: 220, h: 310, type: 'solid' },
+          { x: endBridgeX + 220, y: 330, w: 125, h: 310, type: 'fallFloor', delay: 0.08, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: endBridgeX + 345, y: 330, w: 250, h: 310, type: 'solid' },
+          { x: endBridgeX + 675, y: 310, w: 340, h: 330, type: 'solid' }
+        );
+
+        goalDoor = { x: endBridgeX + 840, y: 244, w: 44, h: 66, targetX: endBridgeX + 840, targetY: 244, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: 'SALTO POTENCIADO (SUBE DE 2 EN 2)', x: 260, y: 350 },
+          { text: 'UN ESCALÓN TIENE SORPRESA...', x: 740, y: 170 }
+        );
+
+      } else if (lvl === 4) {
+        levelWidth = 3850;
+        gameState.startX = 220;
+        gameState.startY = 390;
+
+        platforms.push(
+          { x: 0, y: 450, w: 540, h: 190, type: 'solid' },
+          { x: 540, y: 450, w: 120, h: 190, type: 'fallFloor', delay: 0.13, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 660, y: 450, w: 380, h: 190, type: 'solid' },
+          { x: 1120, y: 405, w: 240, h: 235, type: 'solid' },
+          { x: 1440, y: 365, w: 220, h: 275, type: 'solid' },
+          { x: 1740, y: 410, w: 240, h: 230, type: 'solid' },
+          { x: 1980, y: 410, w: 125, h: 230, type: 'fallFloor', delay: 0.10, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2105, y: 410, w: 450, h: 230, type: 'solid' },
+          { x: 2645, y: 385, w: 150, h: 28, type: 'solid' },
+          { x: 2885, y: 365, w: 150, h: 28, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 3125, y: 395, w: 320, h: 245, type: 'solid' },
+          { x: 3525, y: 375, w: 540, h: 265, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 750, y: 0, w: 320, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 840, y: 65, w: 85, h: 130, triggerX: 790, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2180, y: 0, w: 380, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 2290, y: 65, w: 90, h: 130, triggerX: 2230, triggered: false, delay: 0.06, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        spikes.push(
+          { x: 1245, y: 387, w: 48, h: 18, hidden: false, currentH: 18, triggerX: -9999 }
+        );
+
+        saws.push({
+          x: 20,
+          y: 340,
+          radius: 135,
+          vx: 278,
+          angle: 0,
+          maxX: 3700
+        });
+
+        goalDoor = { x: 3860, y: 309, w: 44, h: 66, targetX: 3860, targetY: 309, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: '¡CORRE! ¡NO MIRES ATRÁS!', x: 340, y: 330 },
+          { text: '¡SIGUE CORRIENDO!', x: 1850, y: 310 }
+        );
+
+      } else if (lvl === 5) {
+        levelWidth = 4030;
+        platforms.push(
+          { x: 0, y: 450, w: 560, h: 190, type: 'solid' },
+          { x: 560, y: 450, w: 120, h: 190, type: 'fallFloor', delay: 0.11, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 680, y: 450, w: 580, h: 190, type: 'solid' },
+          { x: 1340, y: 400, w: 220, h: 240, type: 'solid' },
+          { x: 1640, y: 360, w: 220, h: 280, type: 'solid' },
+          { x: 1940, y: 420, w: 520, h: 220, type: 'solid' },
+          { x: 2460, y: 420, w: 130, h: 220, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2590, y: 420, w: 440, h: 220, type: 'solid' },
+          { x: 3110, y: 390, w: 280, h: 250, type: 'solid' },
+          { x: 3470, y: 370, w: 420, h: 270, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 820, y: 0, w: 420, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 960, y: 65, w: 90, h: 135, triggerX: 915, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2040, y: 0, w: 400, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 2180, y: 65, w: 90, h: 130, triggerX: 2135, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        const coinSpots = [
+          { x: 350, y: 405 },
+          { x: 470, y: 345 },
+          { x: 830, y: 405 },
+          { x: 1140, y: 405 },
+          { x: 1450, y: 350 },
+          { x: 1750, y: 310 },
+          { x: 2080, y: 375 },
+          { x: 2330, y: 375 },
+          { x: 2740, y: 375 },
+          { x: 2920, y: 330 },
+          { x: 3220, y: 345 }
+        ];
+
+        const bombSet = pickRandomBombIndices(coinSpots.length, 5, previousBombIndices);
+        previousBombIndices = Array.from(bombSet);
+
+        coinSpots.forEach((spot, idx) => {
+          coins.push({
+            x: spot.x,
+            y: spot.y,
+            radius: 14,
+            isBomb: bombSet.has(idx),
+            collected: false,
+            bobPhase: idx * 0.7
+          });
+        });
+
+        goalDoor = { x: 3730, y: 304, w: 44, h: 66, targetX: 3730, targetY: 304, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: 'ALGUNAS MONEDAS EXPLOTAN...', x: 420, y: 260 },
+          { text: 'SI MUERES, CAMBIAN DE LUGAR', x: 1620, y: 230 }
+        );
+
+      } else if (lvl === 6) {
+        levelWidth = 3730;
+        platforms.push(
+          { x: 0, y: 450, w: 420, h: 190, type: 'solid' },
+          { x: 420, y: 450, w: 125, h: 190, type: 'fallFloor', delay: 0.12, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 545, y: 450, w: 410, h: 190, type: 'solid' },
+          { x: 1620, y: 410, w: 460, h: 230, type: 'solid' },
+          { x: 2170, y: 390, w: 150, h: 28, type: 'solid' },
+          { x: 2410, y: 375, w: 140, h: 28, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 2640, y: 410, w: 260, h: 230, type: 'solid' },
+          { x: 2980, y: 390, w: 560, h: 250, type: 'solid' }
+        );
+
+        movingPlatforms.push(
+          { x: 1035, y: 390, w: 130, h: 26, baseX: 1035, baseY: 370, rangeX: 0, rangeY: 105, speed: 2.6, phase: 0, dx: 0, dy: 0 },
+          { x: 1320, y: 330, w: 130, h: 26, baseX: 1320, baseY: 350, rangeX: 0, rangeY: 115, speed: 3.1, phase: 1.8, dx: 0, dy: 0 }
+        );
+
+        fallingCeilings.push(
+          { x: 1620, y: 0, w: 460, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 1790, y: 65, w: 95, h: 135, triggerX: 1750, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 545, y: 0, w: 410, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 710, y: 65, w: 90, h: 130, triggerX: 670, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        goalDoor = {
+          x: 3310,
+          y: 324,
+          w: 44,
+          h: 66,
+          targetX: 3310,
+          targetY: 324,
+          trolled: false,
+          mode: 'teleportStart',
+          triggerDist: 75,
+          nextX: 65,
+          nextY: 384
+        };
+
+        worldHints.push(
+          { text: 'LA META ESTÁ AL FINAL... ¿SEGUR@?', x: 260, y: 330 },
+          { text: '¡YA CASI LA TOCAS!', x: 2820, y: 310 }
+        );
+
+      } else if (lvl === 7) {
+        levelWidth = 3880;
+        gameState.zeroGravity = true;
+        gameState.startX = 95;
+        gameState.startY = 300;
+
+        platforms.push(
+          { x: 0, y: 530, w: 3880, h: 90, type: 'solid' },
+          { x: 640, y: 360, w: 80, h: 170, type: 'solid' },
+          { x: 1080, y: 65, w: 85, h: 210, type: 'solid' },
+          { x: 1560, y: 330, w: 85, h: 200, type: 'solid' },
+          { x: 2060, y: 65, w: 85, h: 230, type: 'solid' },
+          { x: 2540, y: 350, w: 85, h: 180, type: 'solid' },
+          { x: 3400, y: 430, w: 420, h: 100, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 0, y: 0, w: 3880, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 860, y: 65, w: 85, h: 145, triggerX: 780, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 1810, y: 65, w: 85, h: 155, triggerX: 1730, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 },
+          { x: 2780, y: 65, w: 90, h: 155, triggerX: 2700, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        spikes.push(
+          { x: 1300, y: 512, w: 72, h: 18, hidden: false, currentH: 18, triggerX: -9999 },
+          { x: 2280, y: 512, w: 72, h: 18, hidden: false, currentH: 18, triggerX: -9999 }
+        );
+
+        turrets.push(
+          { x: 3390, y: 215, w: 34, h: 36, cooldown: 1.45, timer: 0.5, bulletSpeed: -390 },
+          { x: 3390, y: 345, w: 34, h: 36, cooldown: 1.75, timer: 1.2, bulletSpeed: -420 }
+        );
+
+        goalDoor = { x: 3630, y: 364, w: 44, h: 66, targetX: 3630, targetY: 364, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: 'GRAVEDAD CERO: MANTÉN SALTAR PARA SUBIR', x: 320, y: 210 },
+          { text: '¡ESQUIVA LOS PROYECTILES FRONTALES!', x: 1350, y: 180 }
+        );
+
+      } else if (lvl === 8) {
+        levelWidth = 1150;
+        levelHeight = 1830;
+        gameState.startX = 110;
+        gameState.startY = 1670;
+
+        platforms.push(
+          { x: 0, y: 0, w: 45, h: 1830, type: 'solid' },
+          { x: 1105, y: 0, w: 45, h: 1830, type: 'solid' },
+          { x: 45, y: 1740, w: 1060, h: 90, type: 'solid' },
+          { x: 240, y: 1560, w: 865, h: 28, type: 'solid' },
+          { x: 95, y: 1650, w: 120, h: 24, type: 'solid' },
+          { x: 45, y: 1390, w: 840, h: 28, type: 'solid' },
+          { x: 930, y: 1475, w: 120, h: 24, type: 'solid' },
+          { x: 265, y: 1210, w: 840, h: 28, type: 'solid' },
+          { x: 95, y: 1300, w: 120, h: 24, type: 'solid' },
+          { x: 45, y: 1030, w: 420, h: 28, type: 'solid' },
+          { x: 585, y: 1030, w: 320, h: 28, type: 'solid' },
+          { x: 940, y: 1120, w: 120, h: 24, type: 'solid' },
+          { x: 220, y: 850, w: 350, h: 28, type: 'solid' },
+          { x: 570, y: 850, w: 140, h: 28, type: 'fallFloor', delay: 0.12, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 710, y: 850, w: 395, h: 28, type: 'solid' },
+          { x: 80, y: 940, w: 110, h: 24, type: 'solid' },
+          { x: 45, y: 670, w: 780, h: 28, type: 'solid' },
+          { x: 910, y: 760, w: 130, h: 24, type: 'solid' },
+          { x: 290, y: 490, w: 815, h: 28, type: 'solid' },
+          { x: 100, y: 580, w: 130, h: 24, type: 'solid' },
+          { x: 45, y: 310, w: 860, h: 28, type: 'solid' },
+          { x: 930, y: 400, w: 120, h: 24, type: 'solid' }
+        );
+
+        const mazeCoins = [
+          { x: 350, y: 1515 },
+          { x: 650, y: 1515 },
+          { x: 760, y: 1345 },
+          { x: 450, y: 1345 },
+          { x: 380, y: 1165 },
+          { x: 740, y: 1165 },
+          { x: 250, y: 985 },
+          { x: 740, y: 985 },
+          { x: 380, y: 805 },
+          { x: 860, y: 805 },
+          { x: 640, y: 625 },
+          { x: 300, y: 625 },
+          { x: 450, y: 445 },
+          { x: 790, y: 445 },
+          { x: 620, y: 265 }
+        ];
+
+        const bombSet = pickRandomBombIndices(mazeCoins.length, 7, previousBombIndices);
+        previousBombIndices = Array.from(bombSet);
+
+        mazeCoins.forEach((spot, idx) => {
+          coins.push({
+            x: spot.x,
+            y: spot.y,
+            radius: 14,
+            isBomb: bombSet.has(idx),
+            collected: false,
+            bobPhase: idx * 0.6
+          });
+        });
+
+        goalDoor = { x: 140, y: 244, w: 44, h: 66, targetX: 140, targetY: 244, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: 'SUBE HASTA LA CIMA DEL LABERINTO ↑', x: 560, y: 1480 },
+          { text: 'CUIDADO CON LAS MONEDAS TRAMPA', x: 560, y: 960 },
+          { text: '¡META EN LA CIMA!', x: 330, y: 260 }
+        );
+
+      } else if (lvl === 9) {
+        levelWidth = 5650;
+        gameState.startX = 210;
+        gameState.startY = 390;
+
+        sniperState.active = true;
+        sniperState.maxShots = 55;
+        sniperState.cooldown = 0.35;
+        sniperState.aimDuration = 2.0;
+
+        platforms.push(
+          { x: 0, y: 450, w: 580, h: 190, type: 'solid' },
+          { x: 580, y: 450, w: 120, h: 190, type: 'fallFloor', delay: 0.12, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 700, y: 450, w: 460, h: 190, type: 'solid' },
+          { x: 1160, y: 95, w: 660, h: 35, type: 'solid' },
+          { x: 1820, y: 95, w: 140, h: 35, type: 'fallFloor', delay: 0.12, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 1960, y: 95, w: 480, h: 35, type: 'solid' },
+          { x: 2440, y: 440, w: 460, h: 200, type: 'solid' },
+          { x: 3440, y: 415, w: 580, h: 225, type: 'solid' },
+          { x: 4020, y: 415, w: 130, h: 225, type: 'fallFloor', delay: 0.10, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 4230, y: 385, w: 160, h: 28, type: 'solid' },
+          { x: 4470, y: 355, w: 150, h: 28, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 4700, y: 395, w: 780, h: 245, type: 'solid' }
+        );
+
+        movingPlatforms.push(
+          { x: 2970, y: 380, w: 135, h: 26, baseX: 2970, baseY: 365, rangeX: 0, rangeY: 95, speed: 2.5, phase: 0, dx: 0, dy: 0 },
+          { x: 3200, y: 340, w: 135, h: 26, baseX: 3200, baseY: 355, rangeX: 0, rangeY: 100, speed: 2.9, phase: 1.6, dx: 0, dy: 0 }
+        );
+
+        fallingCeilings.push(
+          { x: 4820, y: 0, w: 420, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 4980, y: 65, w: 90, h: 135, triggerX: 4930, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        spikes.push(
+          { x: 1480, y: 130, w: 54, h: 18, hidden: false, currentH: 18, inverted: true, triggerX: -9999 },
+          { x: 5140, y: 377, w: 54, h: 18, hidden: true, currentH: 0, triggerX: 5085 }
+        );
+
+        const lvl9Coins = [
+          { x: 3560, y: 370 },
+          { x: 3720, y: 320 },
+          { x: 3880, y: 370 },
+          { x: 4860, y: 350 }
+        ];
+        const bombSet9 = pickRandomBombIndices(lvl9Coins.length, 2, previousBombIndices);
+        previousBombIndices = Array.from(bombSet9);
+        lvl9Coins.forEach((spot, idx) => {
+          coins.push({
+            x: spot.x,
+            y: spot.y,
+            radius: 14,
+            isBomb: bombSet9.has(idx),
+            collected: false,
+            bobPhase: idx * 0.8
+          });
+        });
+
+        portals.push(
+          { x: 1100, y: 330, w: 36, h: 120, action: 'invertGravityOn', label: 'GRAVEDAD ↑', color: '#f472b6', triggered: false },
+          { x: 2380, y: 130, w: 36, h: 120, action: 'invertControlsOn', label: 'CONTROLES ↔', color: '#38bdf8', triggered: false },
+          { x: 3480, y: 295, w: 36, h: 120, action: 'resetNormal', label: 'NORMAL ✓', color: '#4ade80', triggered: false }
+        );
+
+        saws.push({
+          x: 25,
+          y: 340,
+          radius: 125,
+          vx: 255,
+          angle: 0,
+          maxX: 1160
+        });
+
+        goalDoor = { x: 5330, y: 329, w: 44, h: 66, targetX: 5330, targetY: 329, trolled: false, mode: 'none' };
+        worldHints.push(
+          { text: '¡PUNTO ROJO = FRANCOTIRADOR (2s)!', x: 520, y: 295 },
+          { text: '¡CAMINAS POR EL TECHO!', x: 1640, y: 250 },
+          { text: '¡CONTROLES INVERTIDOS!', x: 2660, y: 290 },
+          { text: '¡NO TE QUEDES QUIETO!', x: 4450, y: 260 }
+        );
+
+      } else if (lvl === 10) {
+        levelWidth = 6550;
+        gameState.jumpMultiplier = 1.32;
+
+        sniperState.active = true;
+        sniperState.maxShots = 55;
+        sniperState.cooldown = 0.55;
+        sniperState.aimDuration = 2.0;
+
+        platforms.push({ x: 0, y: 490, w: 280, h: 150, type: 'solid' });
+        const trapStep10 = 1 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < 6; i++) {
+          const sx = 280 + i * 95;
+          const sy = 455 - i * 34;
+          platforms.push({ x: sx, y: sy, w: 95, h: 640 - sy, type: 'solid' });
+          if (i === trapStep10) {
+            spikes.push({ x: sx + 18, y: sy - 18, w: 56, h: 18, hidden: true, currentH: 0, triggerX: sx - 15 });
+          }
+        }
+
+        platforms.push(
+          { x: 850, y: 285, w: 460, h: 355, type: 'solid' },
+          { x: 1310, y: 285, w: 120, h: 355, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 1430, y: 285, w: 260, h: 355, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 850, y: 0, w: 460, h: 45, triggerX: -9999, staticRoof: true },
+          { x: 1030, y: 45, w: 90, h: 95, triggerX: 980, triggered: false, delay: 0.07, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        const lvl10Coins = [
+          { x: 960, y: 240 },
+          { x: 1190, y: 240 },
+          { x: 1550, y: 240 },
+          { x: 4540, y: 370 },
+          { x: 4720, y: 320 }
+        ];
+        const bombSet10 = pickRandomBombIndices(lvl10Coins.length, 3, previousBombIndices);
+        previousBombIndices = Array.from(bombSet10);
+        lvl10Coins.forEach((spot, idx) => {
+          coins.push({
+            x: spot.x,
+            y: spot.y,
+            radius: 14,
+            isBomb: bombSet10.has(idx),
+            collected: false,
+            bobPhase: idx * 0.7
+          });
+        });
+
+        movingPlatforms.push(
+          { x: 1770, y: 310, w: 130, h: 26, baseX: 1770, baseY: 325, rangeX: 0, rangeY: 110, speed: 2.8, phase: 0, dx: 0, dy: 0 },
+          { x: 2010, y: 370, w: 130, h: 26, baseX: 2010, baseY: 345, rangeX: 0, rangeY: 115, speed: 3.2, phase: 1.9, dx: 0, dy: 0 }
+        );
+
+        platforms.push(
+          { x: 2220, y: 520, w: 1260, h: 120, type: 'solid' },
+          { x: 2610, y: 350, w: 80, h: 170, type: 'solid' },
+          { x: 2980, y: 65, w: 80, h: 205, type: 'solid' }
+        );
+
+        fallingCeilings.push(
+          { x: 2220, y: 0, w: 1260, h: 65, triggerX: -9999, staticRoof: true },
+          { x: 2790, y: 65, w: 85, h: 140, triggerX: 2720, triggered: false, delay: 0.08, timer: 0, falling: false, vy: 0, shakeX: 0 }
+        );
+
+        turrets.push(
+          { x: 3440, y: 240, w: 34, h: 36, cooldown: 1.55, timer: 0.4, bulletSpeed: -400 }
+        );
+
+        platforms.push(
+          { x: 3540, y: 95, w: 760, h: 35, type: 'solid' },
+          { x: 4380, y: 415, w: 540, h: 225, type: 'solid' }
+        );
+
+        spikes.push(
+          { x: 3900, y: 130, w: 54, h: 18, hidden: false, currentH: 18, inverted: true, triggerX: -9999 }
+        );
+
+        portals.push(
+          { x: 2235, y: 390, w: 36, h: 130, action: 'zeroGravOn', label: 'GRAVEDAD 0', color: '#c084fc', triggered: false },
+          { x: 3420, y: 390, w: 36, h: 130, action: 'zeroGravOff', label: 'GRAVEDAD ON', color: '#4ade80', triggered: false },
+          { x: 3490, y: 310, w: 36, h: 120, action: 'invertGravityOn', label: 'GRAVEDAD ↑', color: '#f472b6', triggered: false },
+          { x: 4320, y: 130, w: 36, h: 120, action: 'invertControlsOn', label: 'CONTROLES ↔', color: '#38bdf8', triggered: false },
+          { x: 4860, y: 295, w: 36, h: 120, action: 'resetNormal', label: 'NORMAL ✓', color: '#4ade80', triggered: false }
+        );
+
+        platforms.push(
+          { x: 4920, y: 440, w: 500, h: 200, type: 'solid' },
+          { x: 5420, y: 440, w: 130, h: 200, type: 'fallFloor', delay: 0.09, triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 5550, y: 440, w: 380, h: 200, type: 'solid' },
+          { x: 5930, y: 440, w: 145, h: 200, type: 'doorTrapFloor', triggered: false, timer: 0, vy: 0, falling: false, shakeX: 0 },
+          { x: 6155, y: 410, w: 340, h: 230, type: 'solid' }
+        );
+
+        saws.push({
+          x: 4950,
+          y: 340,
+          radius: 115,
+          vx: 265,
+          angle: 0,
+          maxX: 5900
+        });
+
+        goalDoor = {
+          x: 5975,
+          y: 374,
+          w: 44,
+          h: 66,
+          targetX: 5975,
+          targetY: 374,
+          trolled: false,
+          mode: 'retreat',
+          triggerDist: 95,
+          nextX: 6325,
+          nextY: 344
+        };
+
+        finalMissile = {
+          triggered: false,
+          active: false,
+          triggerX: 6140,
+          x: 6720,
+          y: 366,
+          w: 46,
+          h: 18,
+          vx: -690
+        };
+
+        worldHints.push(
+          { text: 'FASE 1: ESCALERA DE EULER', x: 240, y: 360 },
+          { text: 'FASE 2: MONEDAS TRAMPA', x: 1080, y: 170 },
+          { text: 'FASE 3: GRAVEDAD CERO', x: 2480, y: 200 },
+          { text: 'FASE 4: GRAVEDAD Y CONTROLES', x: 3920, y: 250 },
+          { text: 'FASE FINAL: ¡CORRE HASTA LA META!', x: 5220, y: 310 }
+        );
+      }
+    }
+
+    function pickRandomBombIndices(totalCount, bombCount, avoidList) {
+      const indices = Array.from({ length: totalCount }, (_, i) => i);
+      for (let i = indices.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [indices[i], indices[j]] = [indices[j], indices[i]];
+      }
+      const chosen = new Set(indices.slice(0, Math.min(bombCount, totalCount)));
+      if (avoidList && avoidList.length === chosen.size && avoidList.every(v => chosen.has(v)) && totalCount > bombCount) {
+        const firstVal = indices[0];
+        const replacement = indices[bombCount];
+        chosen.delete(firstVal);
+        chosen.add(replacement);
+      }
+      return chosen;
+    }
+
+    /* =========================================================================
+       BUCLE PRINCIPAL DE FÍSICA Y RENDERIZADO
+       ========================================================================= */
+    function gameLoop(timestamp) {
+      if (!gameState.running) return;
+      const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.033);
+      lastTimestamp = timestamp;
+
+      updateGame(dt);
+      renderGame();
+
+      animFrameId = requestAnimationFrame(gameLoop);
+    }
+
+    function updateGame(dt) {
+      if (gameState.shakeTimer > 0) {
+        gameState.shakeTimer -= dt;
+      }
+
+      updateParticles(dt);
+
+      if (player.dead) {
+        gameState.respawnTimer -= dt;
+        if (gameState.respawnTimer <= 0) {
+          resetCurrentLevel(false);
+        }
+        return;
+      }
+
+      if (gameState.won) return;
+
+      player.squashX += (1 - player.squashX) * 14 * dt;
+      player.squashY += (1 - player.squashY) * 14 * dt;
+
+      for (const mp of movingPlatforms) {
+        const prevX = mp.x;
+        const prevY = mp.y;
+        mp.phase += mp.speed * dt;
+        mp.x = mp.baseX + Math.sin(mp.phase) * mp.rangeX;
+        mp.y = mp.baseY + Math.sin(mp.phase) * mp.rangeY;
+        mp.dx = mp.x - prevX;
+        mp.dy = mp.y - prevY;
+      }
+
+      // Si el jugador estaba apoyado sobre una plataforma móvil en el fotograma anterior,
+      // acompañamos su desplazamiento con la plataforma (a menos que esté saltando activamente)
+      const activeCarrier = gameState.supportedByMovingPlatform;
+      if (activeCarrier && !gameState.zeroGravity && !gameState.gravityInverted) {
+        const horizontallyOverCarrier =
+          player.x + player.w > activeCarrier.x + 2 &&
+          player.x < activeCarrier.x + activeCarrier.w - 2;
+
+        if (horizontallyOverCarrier && !(keys.jumpPressed && player.coyoteTimer > 0)) {
+          player.x += activeCarrier.dx;
+          player.y = activeCarrier.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+        } else {
+          gameState.supportedByMovingPlatform = null;
+        }
+      } else {
+        gameState.supportedByMovingPlatform = null;
+      }
+
+      gameState.prevPlayerBottom = player.y + player.h;
+
+      // Movimiento horizontal y vertical del jugador
+      const moveDir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      const effectiveDir = gameState.controlsInverted ? -moveDir : moveDir;
+      player.vx = effectiveDir * player.speed;
+      if (effectiveDir !== 0) {
+        player.facing = effectiveDir;
+      }
+
+      const gravSign = gameState.gravityInverted ? -1 : 1;
+
+      if (gameState.zeroGravity) {
+        if (keys.jump) {
+          player.vy -= 1150 * dt;
+        } else if (keys.down) {
+          player.vy += 1150 * dt;
+        } else {
+          player.vy += 150 * dt;
+          player.vy *= Math.pow(0.25, dt);
+        }
+        player.vy = Math.max(-440, Math.min(440, player.vy));
+        keys.jumpPressed = false;
+      } else {
+        if (player.grounded) {
+          player.coyoteTimer = 0.09;
+        } else {
+          player.coyoteTimer -= dt;
+        }
+
+        if (keys.jumpPressed) {
+          player.jumpBufferTimer = 0.1;
+          keys.jumpPressed = false;
+        } else {
+          player.jumpBufferTimer -= dt;
+        }
+
+        if (player.jumpBufferTimer > 0 && player.coyoteTimer > 0) {
+          player.vy = player.jumpForce * gameState.jumpMultiplier * gravSign;
+          player.grounded = false;
+          player.coyoteTimer = 0;
+          player.jumpBufferTimer = 0;
+          player.squashX = 0.78;
+          player.squashY = 1.24;
+          playSound('jump');
+          const dustY = gameState.gravityInverted ? player.y : player.y + player.h;
+          spawnDust(player.x + player.w / 2, dustY, '#f3e8ff', 6);
+        }
+
+        if (!keys.jump) {
+          if (!gameState.gravityInverted && player.vy < -240) {
+            player.vy += player.gravity * 1.6 * dt;
+          } else if (gameState.gravityInverted && player.vy > 240) {
+            player.vy -= player.gravity * 1.6 * dt;
+          }
+        }
+
+        player.vy += player.gravity * gravSign * dt;
+        player.vy = Math.max(-1050, Math.min(1050, player.vy));
+      }
+
+      for (const p of platforms) {
+        if (p.type === 'fallFloor' || p.type === 'doorTrapFloor') {
+          if (p.triggered && !p.falling) {
+            p.timer -= dt;
+            p.shakeX = (Math.random() - 0.5) * 6;
+            if (p.timer <= 0) {
+              p.falling = true;
+              p.shakeX = 0;
+              playSound('trap');
+            }
+          }
+          if (p.falling) {
+            p.vy += 1550 * dt;
+            p.y += p.vy * dt;
+          }
+        }
+      }
+
+      for (const c of fallingCeilings) {
+        if (c.staticRoof) continue;
+
+        if (!c.triggered && player.x + player.w > c.triggerX && player.x < c.x + c.w + 80) {
+          c.triggered = true;
+          c.timer = c.delay;
+        }
+
+        if (c.triggered && !c.falling) {
+          c.timer -= dt;
+          c.shakeX = (Math.random() - 0.5) * 6;
+          if (c.timer <= 0) {
+            c.falling = true;
+            c.shakeX = 0;
+            playSound('trap');
+          }
+        }
+
+        if (c.falling) {
+          c.vy += 1750 * dt;
+          c.y += c.vy * dt;
+
+          for (const p of platforms) {
+            if (p.type === 'solid' && !p.falling) {
+              if (c.x + c.w > p.x + 4 && c.x < p.x + p.w - 4) {
+                if (c.y + c.h >= p.y && c.y < p.y) {
+                  c.y = p.y - c.h;
+                  if (c.vy > 200) {
+                    triggerShake(0.16, 6);
+                    spawnDust(c.x + c.w / 2, c.y + c.h, '#c084fc', 10);
+                  }
+                  c.vy = 0;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      for (const s of spikes) {
+        if (s.hidden && player.x + player.w > s.triggerX && player.x < s.x + s.w + 40) {
+          s.hidden = false;
+          playSound('trap');
+        }
+        if (!s.hidden && s.currentH < s.h) {
+          s.currentH = Math.min(s.h, s.currentH + 195 * dt);
+        }
+      }
+
+      for (const saw of saws) {
+        saw.angle += 9 * dt;
+        if (gameState.currentLevel !== 10 || player.x > 3380) {
+          if (saw.x < saw.maxX) {
+            saw.x += saw.vx * dt;
+          }
+        }
+      }
+
+      for (const t of turrets) {
+        t.timer -= dt;
+        if (t.timer <= 0) {
+          t.timer = t.cooldown;
+          projectiles.push({
+            x: t.x - 10,
+            y: t.y + t.h / 2,
+            vx: t.bulletSpeed,
+            radius: 8
+          });
+          playSound('trap');
+        }
+      }
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const b = projectiles[i];
+        b.x += b.vx * dt;
+
+        let hitWall = false;
+        for (const p of platforms) {
+          if (p.type === 'solid' && rectsOverlap(b.x - b.radius, b.y - b.radius, b.radius * 2, b.radius * 2, p.x, p.y, p.w, p.h)) {
+            hitWall = true;
+            break;
+          }
+        }
+        if (hitWall || b.x < 0) {
+          spawnDust(b.x, b.y, '#f3e8ff', 6);
+          projectiles.splice(i, 1);
+          continue;
+        }
+
+        if (rectsOverlap(player.x + 3, player.y + 3, player.w - 6, player.h - 6, b.x - b.radius, b.y - b.radius, b.radius * 2, b.radius * 2)) {
+          spawnDust(b.x, b.y, '#facc15', 14);
+          killPlayer("¡Impacto directo!");
+          return;
+        }
+      }
+
+      for (const pt of portals) {
+        if (rectsOverlap(player.x, player.y, player.w, player.h, pt.x, pt.y, pt.w, pt.h)) {
+          if (pt.action === 'invertGravityOn' && !gameState.gravityInverted) {
+            gameState.gravityInverted = true;
+            player.grounded = false;
+            playSound('trollDoor');
+            showBanner("¡Gravedad invertida!");
+          } else if (pt.action === 'invertControlsOn' && !gameState.controlsInverted) {
+            gameState.gravityInverted = false;
+            gameState.controlsInverted = true;
+            player.grounded = false;
+            playSound('trollDoor');
+            showBanner("¡Controles invertidos!");
+          } else if (pt.action === 'resetNormal' && (gameState.gravityInverted || gameState.controlsInverted)) {
+            gameState.gravityInverted = false;
+            gameState.controlsInverted = false;
+            playSound('trollDoor');
+            showBanner("¡Controles restaurados!");
+          } else if (pt.action === 'zeroGravOn' && !gameState.zeroGravity) {
+            gameState.zeroGravity = true;
+            document.getElementById('btn-jump').textContent = 'IMPULSO';
+            playSound('trollDoor');
+            showBanner("¡Gravedad Cero activada!");
+          } else if (pt.action === 'zeroGravOff' && gameState.zeroGravity) {
+            gameState.zeroGravity = false;
+            document.getElementById('btn-jump').textContent = 'SALTAR';
+            playSound('trollDoor');
+            showBanner("¡Gravedad normal!");
+          }
+        }
+      }
+
+      for (const c of coins) {
+        c.bobPhase += 4 * dt;
+        if (c.collected) continue;
+
+        const coinY = c.y + Math.sin(c.bobPhase) * 4;
+        if (rectsOverlap(player.x, player.y, player.w, player.h, c.x - c.radius, coinY - c.radius, c.radius * 2, c.radius * 2)) {
+          c.collected = true;
+          if (c.isBomb) {
+            spawnDust(c.x, coinY, '#facc15', 22);
+            spawnDust(c.x, coinY, '#ef4444', 16);
+            killPlayer("¡BOOM! Esa moneda era una trampa.");
+            return;
+          } else {
+            playSound('jump');
+            spawnDust(c.x, coinY, '#fde047', 10);
+          }
+        }
+      }
+
+      if (goalDoor) {
+        if (!goalDoor.trolled && goalDoor.mode !== 'none') {
+          const distToDoor = Math.hypot(
+            (player.x + player.w / 2) - (goalDoor.x + goalDoor.w / 2),
+            (player.y + player.h / 2) - (goalDoor.y + goalDoor.h / 2)
+          );
+          if (distToDoor < goalDoor.triggerDist) {
+            goalDoor.trolled = true;
+            goalDoor.targetX = goalDoor.nextX;
+            goalDoor.targetY = goalDoor.nextY;
+            playSound('trollDoor');
+
+            if (goalDoor.mode === 'teleportStart') {
+              goalDoor.x = goalDoor.nextX;
+              goalDoor.y = goalDoor.nextY;
+              gameState.doorTeleportedToStart = true;
+              showBanner("¡JAJA! ¡La puerta volvió al inicio!");
+            } else {
+              for (const p of platforms) {
+                if (p.type === 'doorTrapFloor') {
+                  p.triggered = true;
+                  p.timer = 0.16;
+                }
+              }
+            }
+          }
+        } else if (goalDoor.trolled && goalDoor.mode === 'retreat') {
+          goalDoor.x += (goalDoor.targetX - goalDoor.x) * 14 * dt;
+          goalDoor.y += (goalDoor.targetY - goalDoor.y) * 14 * dt;
+        }
+      }
+
+      player.x += player.vx * dt;
+      resolveHorizontalCollisions();
+
+      const wasGrounded = player.grounded;
+      player.grounded = false;
+      player.y += player.vy * dt;
+      resolveVerticalCollisions(wasGrounded);
+
+      if (player.y > levelHeight + 50 || player.y < -140) {
+        killPlayer("¡Ups! Caíste al vacío.");
+        return;
+      }
+
+      for (const s of spikes) {
+        if (s.currentH > 5) {
+          const spikeTop = s.inverted ? s.y : s.y + (s.h - s.currentH);
+          if (rectsOverlap(player.x + 4, player.y + 4, player.w - 8, player.h - 4, s.x + 5, spikeTop + 2, s.w - 10, s.currentH - 2)) {
+            killPlayer("¡Pinchos sorpresa!");
+            return;
+          }
+        }
+      }
+
+      for (const c of fallingCeilings) {
+        if (c.falling && c.vy > 60) {
+          if (rectsOverlap(player.x + 3, player.y + 2, player.w - 6, player.h - 4, c.x + 2, c.y + 2, c.w - 4, c.h - 2)) {
+            killPlayer("¡Cuidado con el techo!");
+            return;
+          }
+        }
+      }
+
+      for (const saw of saws) {
+        const px = player.x + player.w / 2;
+        const py = player.y + player.h / 2;
+        if (Math.hypot(px - saw.x, py - saw.y) < saw.radius + 8) {
+          killPlayer("¡Te alcanzó la sierra!");
+          return;
+        }
+      }
+
+      if (goalDoor) {
+        const doorReady = goalDoor.mode === 'none' || (goalDoor.trolled && Math.abs(goalDoor.x - goalDoor.targetX) < 25);
+        if (doorReady && rectsOverlap(player.x, player.y, player.w, player.h, goalDoor.x + 6, goalDoor.y + 6, goalDoor.w - 12, goalDoor.h - 6)) {
+          winCurrentLevel();
+          return;
+        }
+      }
+
+      if (sniperState.active) {
+        if (!sniperState.aiming) {
+          if (sniperState.shotsFired < sniperState.maxShots) {
+            sniperState.cooldown -= dt;
+            if (sniperState.cooldown <= 0) {
+              sniperState.aiming = true;
+              sniperState.aimTimer = sniperState.aimDuration;
+              sniperState.lockX = player.x + player.w / 2;
+              sniperState.lockY = player.y + player.h / 2;
+              sniperState.skyX = sniperState.lockX + (Math.random() - 0.5) * 260;
+              sniperState.skyY = gameState.cameraY - 40;
+              playSound('trap');
+            }
+          }
+        } else {
+          if (sniperState.aimTimer > 0.55) {
+            const targetX = player.x + player.w / 2;
+            const targetY = player.y + player.h / 2;
+            sniperState.lockX += (targetX - sniperState.lockX) * 6.5 * dt;
+            sniperState.lockY += (targetY - sniperState.lockY) * 6.5 * dt;
+          }
+          sniperState.skyX = gameState.cameraX + logicalWidth * 0.5 + Math.sin(sniperState.shotsFired * 1.7) * 180;
+          sniperState.skyY = gameState.cameraY - 30;
+          sniperState.aimTimer -= dt;
+
+          if (sniperState.aimTimer <= 0) {
+            sniperState.aiming = false;
+            sniperState.shotsFired++;
+            sniperState.cooldown = 0.28 + Math.random() * 0.25;
+
+            const dx = sniperState.lockX - sniperState.skyX;
+            const dy = sniperState.lockY - sniperState.skyY;
+            const dist = Math.hypot(dx, dy) || 1;
+            const bulletSpeed = 2400;
+            sniperBullets.push({
+              x: sniperState.skyX,
+              y: sniperState.skyY,
+              prevX: sniperState.skyX,
+              prevY: sniperState.skyY,
+              vx: (dx / dist) * bulletSpeed,
+              vy: (dy / dist) * bulletSpeed,
+              targetX: sniperState.lockX,
+              targetY: sniperState.lockY,
+              life: 0.45
+            });
+            playSound('death');
+            triggerShake(0.08, 4);
+          }
+        }
+      }
+
+      for (let i = sniperBullets.length - 1; i >= 0; i--) {
+        const sb = sniperBullets[i];
+        sb.prevX = sb.x;
+        sb.prevY = sb.y;
+        sb.x += sb.vx * dt;
+        sb.y += sb.vy * dt;
+        sb.life -= dt;
+
+        const steps = 6;
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const cx = sb.prevX + (sb.x - sb.prevX) * t;
+          const cy = sb.prevY + (sb.y - sb.prevY) * t;
+          if (cx >= player.x + 2 && cx <= player.x + player.w - 2 && cy >= player.y + 2 && cy <= player.y + player.h - 2) {
+            spawnDust(cx, cy, '#ef4444', 22);
+            killPlayer("¡Francotirador desde el cielo!");
+            return;
+          }
+        }
+
+        if (sb.life <= 0 || sb.y > levelHeight + 100) {
+          spawnDust(sb.x, sb.y, '#ef4444', 6);
+          sniperBullets.splice(i, 1);
+        }
+      }
+
+      if (finalMissile) {
+        if (!finalMissile.triggered && player.x >= finalMissile.triggerX) {
+          finalMissile.triggered = true;
+          finalMissile.active = true;
+          finalMissile.x = Math.max(goalDoor.x + 240, player.x + 560);
+          finalMissile.y = player.y + player.h / 2 - finalMissile.h / 2;
+          playSound('trollDoor');
+          showBanner("¡CUIDADO! ¡MISIL DE LA NADA!");
+        }
+
+        if (finalMissile.active) {
+          finalMissile.x += finalMissile.vx * dt;
+          if (Math.random() < 0.8) {
+            spawnDust(finalMissile.x + finalMissile.w, finalMissile.y + finalMissile.h / 2, '#f97316', 2);
+          }
+          if (rectsOverlap(player.x + 3, player.y + 3, player.w - 6, player.h - 6, finalMissile.x, finalMissile.y, finalMissile.w, finalMissile.h)) {
+            spawnDust(finalMissile.x, finalMissile.y + finalMissile.h / 2, '#ef4444', 26);
+            spawnDust(finalMissile.x, finalMissile.y + finalMissile.h / 2, '#facc15', 18);
+            killPlayer("¡Misil sorpresa antes de la meta!");
+            return;
+          }
+          if (finalMissile.x < gameState.cameraX - 200) {
+            finalMissile.active = false;
+          }
+        }
+      }
+
+      const targetCamX = levelWidth < logicalWidth
+        ? (levelWidth - logicalWidth) / 2
+        : Math.max(0, Math.min(Math.max(0, levelWidth - logicalWidth), player.x - logicalWidth * 0.36));
+      const targetCamY = Math.max(0, Math.min(Math.max(0, levelHeight - LOGICAL_HEIGHT), player.y - LOGICAL_HEIGHT * 0.55));
+      gameState.cameraX += (targetCamX - gameState.cameraX) * 10 * dt;
+      gameState.cameraY += (targetCamY - gameState.cameraY) * 10 * dt;
+
+      let progressPct = 0;
+      if (gameState.currentLevel === 8) {
+        progressPct = Math.max(0, Math.min(100, Math.round(((1680 - player.y) / (1680 - 250)) * 100)));
+      } else if (gameState.currentLevel === 6 && gameState.doorTeleportedToStart) {
+        progressPct = Math.max(0, Math.min(100, Math.round(((3310 - player.x) / (3310 - 65)) * 100)));
+      } else {
+        const goalX = goalDoor ? goalDoor.targetX : levelWidth;
+        progressPct = Math.max(0, Math.min(100, Math.round((player.x / Math.max(1, goalX)) * 100)));
+      }
+      document.getElementById('hud-progress-text').textContent = progressPct + '%';
+      document.getElementById('hud-progress-bar').style.width = progressPct + '%';
+    }
+
+    function resolveHorizontalCollisions() {
+      for (const p of platforms) {
+        if (p.falling && p.y > levelHeight + 40) continue;
+        if (rectsOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+          if (player.vx > 0) {
+            player.x = p.x - player.w;
+            player.vx = 0;
+          } else if (player.vx < 0) {
+            player.x = p.x + p.w;
+            player.vx = 0;
+          }
+        }
+      }
+
+      for (const mp of movingPlatforms) {
+        if (rectsOverlap(player.x, player.y, player.w, player.h, mp.x, mp.y, mp.w, mp.h)) {
+          // Si el jugador ya está encima o rozando el borde superior de la plataforma móvil,
+          // no empujarlo horizontalmente hacia atrás para permitir aterrizar o caminar sobre ella
+          const isTopSurfaceLanding =
+            gameState.prevPlayerBottom <= mp.y - mp.dy + Math.max(16, Math.abs(mp.dy) + 10) ||
+            player.y + player.h - mp.h <= mp.y + 4;
+
+          if (!isTopSurfaceLanding) {
+            if (player.vx > 0) {
+              player.x = mp.x - player.w;
+              player.vx = 0;
+            } else if (player.vx < 0) {
+              player.x = mp.x + mp.w;
+              player.vx = 0;
+            }
+          }
+        }
+      }
+
+      for (const c of fallingCeilings) {
+        if (rectsOverlap(player.x, player.y, player.w, player.h, c.x, c.y, c.w, c.h)) {
+          if (player.vx > 0) {
+            player.x = c.x - player.w;
+            player.vx = 0;
+          } else if (player.vx < 0) {
+            player.x = c.x + c.w;
+            player.vx = 0;
+          }
+        }
+      }
+    }
+
+    function resolveVerticalCollisions(wasGrounded) {
+      gameState.supportedByMovingPlatform = null;
+
+      for (const p of platforms) {
+        if (p.falling && p.y > levelHeight + 40) continue;
+        if (rectsOverlap(player.x, player.y, player.w, player.h, p.x, p.y, p.w, p.h)) {
+          if (player.vy > 0) {
+            player.y = p.y - player.h;
+            if (!wasGrounded && player.vy > 220 && !gameState.gravityInverted) {
+              player.squashX = 1.22;
+              player.squashY = 0.8;
+              spawnDust(player.x + player.w / 2, player.y + player.h, '#e9d5ff', 5);
+            }
+            player.vy = 0;
+            if (!gameState.gravityInverted) {
+              player.grounded = true;
+              if (p.type === 'fallFloor' && !p.triggered) {
+                p.triggered = true;
+                p.timer = p.delay;
+              }
+            }
+          } else if (player.vy < 0) {
+            player.y = p.y + p.h;
+            player.vy = 0;
+            if (gameState.gravityInverted) {
+              player.grounded = true;
+              if (p.type === 'fallFloor' && !p.triggered) {
+                p.triggered = true;
+                p.timer = p.delay;
+              }
+            }
+          }
+        }
+      }
+
+      for (const mp of movingPlatforms) {
+        const prevMpTop = mp.y - mp.dy;
+        const landingTolerance = Math.max(20, Math.abs(mp.dy) + 14);
+        const withinHorizontalBounds =
+          player.x + player.w > mp.x + 2 &&
+          player.x < mp.x + mp.w - 2;
+
+        const landingFromAbove =
+          withinHorizontalBounds &&
+          player.vy >= 0 &&
+          gameState.prevPlayerBottom <= prevMpTop + landingTolerance &&
+          player.y + player.h >= mp.y - 2;
+
+        if (landingFromAbove) {
+          if (!wasGrounded && player.vy > 220 && !gameState.gravityInverted) {
+            player.squashX = 1.22;
+            player.squashY = 0.8;
+            spawnDust(player.x + player.w / 2, mp.y, '#e9d5ff', 5);
+          }
+          player.y = mp.y - player.h;
+          player.vy = 0;
+          player.grounded = true;
+          gameState.supportedByMovingPlatform = mp;
+        } else if (rectsOverlap(player.x, player.y, player.w, player.h, mp.x, mp.y, mp.w, mp.h)) {
+          if (player.vy < 0 || gameState.prevPlayerBottom > mp.y + mp.h - 4) {
+            player.y = mp.y + mp.h;
+            player.vy = 0;
+          }
+        }
+      }
+
+      for (const c of fallingCeilings) {
+        if (rectsOverlap(player.x, player.y, player.w, player.h, c.x, c.y, c.w, c.h)) {
+          if (player.vy > 0 && player.y + player.h - player.vy * 0.03 <= c.y + 12) {
+            player.y = c.y - player.h;
+            player.vy = 0;
+            player.grounded = true;
+          } else if (player.vy < 0) {
+            player.y = c.y + c.h;
+            player.vy = 0;
+          }
+        }
+      }
+    }
+
+    function rectsOverlap(ax, ay, aw, ah, bx, by, bw, bh) {
+      return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+    }
+
+    function showBanner(msg) {
+      const banner = document.getElementById('death-banner');
+      const bannerText = document.getElementById('death-banner-text');
+      bannerText.textContent = msg;
+      banner.classList.remove('opacity-0');
+      banner.classList.add('opacity-100');
+      clearTimeout(banner._hideTimeout);
+      banner._hideTimeout = setTimeout(() => {
+        banner.classList.remove('opacity-100');
+        banner.classList.add('opacity-0');
+      }, 1600);
+    }
+
+    function killPlayer(customMsg) {
+      if (player.dead) return;
+      player.dead = true;
+      gameState.deaths++;
+      progressData.totalDeaths++;
+      saveProgress();
+      gameState.respawnTimer = 0.34;
+      updateDeathsHUD();
+      playSound('death');
+      triggerShake(0.22, 9);
+
+      spawnDust(player.x + player.w / 2, player.y + player.h / 2, '#140028', 18);
+      spawnDust(player.x + player.w / 2, player.y + player.h / 2, '#f3e8ff', 8);
+
+      showBanner(customMsg || trollQuotes[Math.floor(Math.random() * trollQuotes.length)]);
+    }
+
+    function winCurrentLevel() {
+      gameState.won = true;
+      clearAllInputs();
+      playSound('win');
+      spawnDust(goalDoor.x + goalDoor.w / 2, goalDoor.y + goalDoor.h / 2, '#f3e8ff', 24);
+
+      const lvl = gameState.currentLevel;
+      if (!progressData.completedLevels.includes(lvl)) {
+        progressData.completedLevels.push(lvl);
+      }
+      if (lvl < 10 && progressData.unlockedLevel <= lvl) {
+        progressData.unlockedLevel = lvl + 1;
+      }
+      saveProgress();
+
+      const elapsedSeconds = ((performance.now() - gameState.levelStartTime) / 1000).toFixed(1);
+
+      if (lvl === 10) {
+        document.getElementById('grand-total-deaths').textContent = progressData.totalDeaths;
+        document.getElementById('grand-level10-time').textContent = elapsedSeconds + 's';
+        const grandModal = document.getElementById('grand-victory-modal');
+        grandModal.classList.remove('hidden');
+        grandModal.classList.add('flex');
+        return;
+      }
+
+      document.getElementById('victory-badge').textContent = `¡NIVEL ${lvl + 1} DESBLOQUEADO!`;
+      document.getElementById('victory-title').textContent = `¡NIVEL ${lvl} COMPLETADO!`;
+      document.getElementById('victory-deaths').textContent = gameState.deaths;
+      document.getElementById('victory-time').textContent = elapsedSeconds + 's';
+
+      const sub = document.getElementById('victory-subtitle');
+      if (gameState.deaths === 0) {
+        sub.textContent = "¡SIN MORIR NI UNA VEZ! Reflejos legendarios.";
+      } else if (gameState.deaths <= 4) {
+        sub.textContent = `¡Excelente! Ya puedes entrar al Nivel ${lvl + 1} en el mapa.`;
+      } else {
+        sub.textContent = `¡La persistencia gana! Has desbloqueado el Nivel ${lvl + 1}.`;
+      }
+
+      const modal = document.getElementById('victory-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function updateDeathsHUD() {
+      document.getElementById('hud-deaths').textContent = gameState.deaths;
+    }
+
+    function triggerShake(duration, intensity) {
+      gameState.shakeTimer = duration;
+      gameState.shakeIntensity = intensity;
+    }
+
+    function spawnDust(x, y, color, count) {
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 60 + Math.random() * 240;
+        particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 60,
+          size: 4 + Math.random() * 5,
+          color,
+          life: 0.35 + Math.random() * 0.25,
+          maxLife: 0.6
+        });
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.vy += 650 * dt;
+        pt.x += pt.vx * dt;
+        pt.y += pt.vy * dt;
+        pt.life -= dt;
+        if (pt.life <= 0) {
+          particles.splice(i, 1);
+        }
+      }
+    }
+
+    /* =========================================================================
+       RENDERIZADO MINIMALISTA MORADO ESTILO LEVEL DEVIL
+       ========================================================================= */
+    function renderGame() {
+      ctx.save();
+      ctx.scale(scaleRatio, scaleRatio);
+
+      ctx.fillStyle = '#8b5cf6';
+      ctx.fillRect(0, 0, logicalWidth, LOGICAL_HEIGHT);
+
+      ctx.fillStyle = 'rgba(124, 58, 237, 0.45)';
+      for (let i = 0; i < 20; i++) {
+        const bgX = i * 320 - (gameState.cameraX * 0.35) % 320;
+        ctx.fillRect(bgX, 0, 75, LOGICAL_HEIGHT);
+      }
+
+      let shakeOffsetX = 0;
+      let shakeOffsetY = 0;
+      if (gameState.shakeTimer > 0) {
+        shakeOffsetX = (Math.random() - 0.5) * gameState.shakeIntensity * 2;
+        shakeOffsetY = (Math.random() - 0.5) * gameState.shakeIntensity * 2;
+      }
+
+      ctx.translate(-gameState.cameraX + shakeOffsetX, -gameState.cameraY + shakeOffsetY);
+
+      drawWorldHints();
+
+      for (const s of spikes) {
+        if (s.currentH <= 0.5) continue;
+        const count = Math.floor(s.w / 12);
+        const step = s.w / count;
+        ctx.fillStyle = '#140028';
+        for (let i = 0; i < count; i++) {
+          const sx = s.x + i * step;
+          ctx.beginPath();
+          if (s.inverted) {
+            ctx.moveTo(sx, s.y);
+            ctx.lineTo(sx + step / 2, s.y + s.currentH);
+            ctx.lineTo(sx + step, s.y);
+          } else {
+            const topY = s.y + (s.h - s.currentH);
+            ctx.moveTo(sx, s.y + s.h);
+            ctx.lineTo(sx + step / 2, topY);
+            ctx.lineTo(sx + step, s.y + s.h);
+          }
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      for (const p of platforms) {
+        if (p.falling && p.y > levelHeight + 60) continue;
+        const drawX = p.x + (p.shakeX || 0);
+        ctx.fillStyle = '#3b0764';
+        ctx.fillRect(drawX, p.y, p.w, p.h);
+
+        ctx.fillStyle = '#240046';
+        ctx.fillRect(drawX, p.y, p.w, 6);
+      }
+
+      for (const mp of movingPlatforms) {
+        ctx.fillStyle = '#240046';
+        ctx.beginPath();
+        ctx.roundRect(mp.x, mp.y, mp.w, mp.h, 6);
+        ctx.fill();
+
+        ctx.fillStyle = '#c084fc';
+        ctx.fillRect(mp.x + 12, mp.y + 5, mp.w - 24, 4);
+      }
+
+      for (const c of fallingCeilings) {
+        const drawX = c.x + (c.shakeX || 0);
+        ctx.fillStyle = '#3b0764';
+        ctx.fillRect(drawX, c.y, c.w, c.h);
+
+        ctx.fillStyle = '#240046';
+        ctx.fillRect(drawX, c.y + c.h - 6, c.w, 6);
+      }
+
+      for (const pt of portals) {
+        ctx.save();
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = 0.28;
+        ctx.beginPath();
+        ctx.roundRect(pt.x, pt.y, pt.w, pt.h, 12);
+        ctx.fill();
+
+        ctx.globalAlpha = 0.95;
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '800 11px "Space Grotesk", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(pt.label, pt.x + pt.w / 2, pt.y - 8);
+        ctx.restore();
+      }
+
+      for (const c of coins) {
+        if (c.collected) continue;
+        const coinY = c.y + Math.sin(c.bobPhase) * 4;
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.arc(c.x, coinY, c.radius, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#854d0e';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.fillRect(c.x - 2.5, coinY - 6, 5, 12);
+      }
+
+      for (const t of turrets) {
+        ctx.fillStyle = '#140028';
+        ctx.beginPath();
+        ctx.roundRect(t.x, t.y, t.w, t.h, 6);
+        ctx.fill();
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(t.x - 6, t.y + t.h / 2 - 5, 10, 10);
+      }
+
+      for (const b of projectiles) {
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+
+      for (const saw of saws) {
+        ctx.save();
+        ctx.translate(saw.x, saw.y);
+        ctx.rotate(saw.angle);
+
+        const teeth = 16;
+        ctx.fillStyle = '#140028';
+        ctx.beginPath();
+        for (let i = 0; i < teeth; i++) {
+          const a1 = (i / teeth) * Math.PI * 2;
+          const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
+          const rOuter = saw.radius + 14;
+          const rInner = saw.radius - 6;
+          if (i === 0) ctx.moveTo(Math.cos(a1) * rOuter, Math.sin(a1) * rOuter);
+          else ctx.lineTo(Math.cos(a1) * rOuter, Math.sin(a1) * rOuter);
+          ctx.lineTo(Math.cos(a2) * rInner, Math.sin(a2) * rInner);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#3b0764';
+        ctx.beginPath();
+        ctx.arc(0, 0, saw.radius * 0.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (goalDoor) {
+        ctx.fillStyle = '#140028';
+        ctx.beginPath();
+        ctx.roundRect(goalDoor.x, goalDoor.y, goalDoor.w, goalDoor.h, [8, 8, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#240046';
+        ctx.beginPath();
+        ctx.roundRect(goalDoor.x + 5, goalDoor.y + 5, goalDoor.w - 10, goalDoor.h - 5, [5, 5, 0, 0]);
+        ctx.fill();
+
+        ctx.fillStyle = '#e9d5ff';
+        ctx.beginPath();
+        ctx.arc(goalDoor.x + goalDoor.w - 11, goalDoor.y + goalDoor.h * 0.55, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (!player.dead) {
+        ctx.save();
+        const centerX = player.x + player.w / 2;
+        const centerY = player.y + player.h / 2;
+        ctx.translate(centerX, centerY);
+        if (gameState.gravityInverted) {
+          ctx.scale(1, -1);
+        }
+        ctx.translate(0, player.h / 2);
+        ctx.scale(player.squashX, player.squashY);
+
+        ctx.fillStyle = '#140028';
+        ctx.beginPath();
+        ctx.roundRect(-player.w / 2, -player.h, player.w, player.h, [6, 6, 2, 2]);
+        ctx.fill();
+
+        const eyeOffsetX = player.facing * 3;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(-4.5 + eyeOffsetX, -player.h + 13, 2.6, 0, Math.PI * 2);
+        ctx.arc(4.5 + eyeOffsetX, -player.h + 13, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      if (sniperState.active && sniperState.aiming && !player.dead) {
+        const progress = 1 - Math.max(0, sniperState.aimTimer / sniperState.aimDuration);
+        const locked = sniperState.aimTimer <= 0.55;
+        ctx.save();
+        ctx.strokeStyle = locked ? 'rgba(239, 68, 68, 0.78)' : 'rgba(239, 68, 68, 0.35)';
+        ctx.lineWidth = locked ? 2.5 : 1.5;
+        ctx.setLineDash(locked ? [] : [8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(sniperState.skyX, sniperState.skyY);
+        ctx.lineTo(sniperState.lockX, sniperState.lockY);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const pulseRadius = locked ? 10 + Math.sin(performance.now() * 0.04) * 3 : 16 - progress * 6;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(sniperState.lockX, sniperState.lockY, pulseRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(sniperState.lockX - pulseRadius - 5, sniperState.lockY);
+        ctx.lineTo(sniperState.lockX + pulseRadius + 5, sniperState.lockY);
+        ctx.moveTo(sniperState.lockX, sniperState.lockY - pulseRadius - 5);
+        ctx.lineTo(sniperState.lockX, sniperState.lockY + pulseRadius + 5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ff1e1e';
+        ctx.beginPath();
+        ctx.arc(sniperState.lockX, sniperState.lockY, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      for (const sb of sniperBullets) {
+        ctx.save();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(sb.prevX, sb.prevY);
+        ctx.lineTo(sb.x, sb.y);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(sb.x, sb.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      if (finalMissile && finalMissile.active) {
+        ctx.save();
+        const mx = finalMissile.x;
+        const my = finalMissile.y;
+        const mw = finalMissile.w;
+        const mh = finalMissile.h;
+
+        ctx.fillStyle = '#facc15';
+        ctx.beginPath();
+        ctx.moveTo(mx + mw, my + 2);
+        ctx.lineTo(mx + mw + 18 + Math.random() * 10, my + mh / 2);
+        ctx.lineTo(mx + mw, my + mh - 2);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#140028';
+        ctx.beginPath();
+        ctx.roundRect(mx + 10, my, mw - 10, mh, 4);
+        ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.moveTo(mx, my + mh / 2);
+        ctx.lineTo(mx + 14, my);
+        ctx.lineTo(mx + 14, my + mh);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.fillRect(mx + mw - 10, my - 4, 8, 4);
+        ctx.fillRect(mx + mw - 10, my + mh, 8, 4);
+        ctx.restore();
+      }
+
+      for (const pt of particles) {
+        ctx.globalAlpha = Math.max(0, pt.life / pt.maxLife);
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size);
+      }
+      ctx.globalAlpha = 1;
+
+      ctx.restore();
+    }
+
+    function drawWorldHints() {
+      ctx.fillStyle = 'rgba(36, 0, 70, 0.36)';
+      ctx.font = '800 18px "Space Grotesk", sans-serif';
+      ctx.textAlign = 'center';
+      for (const h of worldHints) {
+        ctx.fillText(h.text, h.x, h.y);
+      }
+    }
+  </script>
+</body>
+</html>
