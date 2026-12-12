@@ -1757,10 +1757,10 @@
         );
 
         saws.push({
-          x: 20,
+          x: -95,
           y: 340,
           radius: 135,
-          vx: 278,
+          vx: 255,
           angle: 0,
           maxX: 3700
         });
@@ -1917,8 +1917,8 @@
         gameState.startY = 1670;
 
         platforms.push(
-          { x: 0, y: 0, w: 45, h: 1830, type: 'solid' },
-          { x: 1105, y: 0, w: 45, h: 1830, type: 'solid' },
+          { x: 0, y: -220, w: 45, h: 2050, type: 'solid' },
+          { x: 1105, y: -220, w: 45, h: 2050, type: 'solid' },
           { x: 45, y: 1740, w: 1060, h: 90, type: 'solid' },
           { x: 240, y: 1560, w: 865, h: 28, type: 'solid' },
           { x: 95, y: 1650, w: 120, h: 24, type: 'solid' },
@@ -2046,10 +2046,10 @@
         );
 
         saws.push({
-          x: 25,
+          x: -95,
           y: 340,
           radius: 125,
-          vx: 255,
+          vx: 245,
           angle: 0,
           maxX: 1160
         });
@@ -2159,10 +2159,10 @@
         );
 
         saws.push({
-          x: 4950,
+          x: 4820,
           y: 340,
           radius: 115,
-          vx: 265,
+          vx: 250,
           angle: 0,
           maxX: 5900
         });
@@ -2412,7 +2412,7 @@
 
       for (const saw of saws) {
         saw.angle += 9 * dt;
-        if (gameState.currentLevel !== 10 || player.x > 3380) {
+        if (gameState.currentLevel !== 10 || player.x > 4930) {
           if (saw.x < saw.maxX) {
             saw.x += saw.vx * dt;
           }
@@ -2459,24 +2459,31 @@
 
       for (const pt of portals) {
         if (rectsOverlap(player.x, player.y, player.w, player.h, pt.x, pt.y, pt.w, pt.h)) {
-          if (pt.action === 'invertGravityOn' && !gameState.gravityInverted) {
+          if (pt.action === 'invertGravityOn' && (!gameState.gravityInverted || gameState.zeroGravity)) {
+            gameState.zeroGravity = false;
             gameState.gravityInverted = true;
             player.grounded = false;
+            document.getElementById('btn-jump').textContent = 'SALTAR';
             playSound('trollDoor');
             showBanner("¡Gravedad invertida!");
-          } else if (pt.action === 'invertControlsOn' && !gameState.controlsInverted) {
+          } else if (pt.action === 'invertControlsOn' && (!gameState.controlsInverted || gameState.gravityInverted)) {
+            gameState.zeroGravity = false;
             gameState.gravityInverted = false;
             gameState.controlsInverted = true;
             player.grounded = false;
+            document.getElementById('btn-jump').textContent = 'SALTAR';
             playSound('trollDoor');
             showBanner("¡Controles invertidos!");
-          } else if (pt.action === 'resetNormal' && (gameState.gravityInverted || gameState.controlsInverted)) {
+          } else if (pt.action === 'resetNormal' && (gameState.gravityInverted || gameState.controlsInverted || gameState.zeroGravity)) {
+            gameState.zeroGravity = false;
             gameState.gravityInverted = false;
             gameState.controlsInverted = false;
+            document.getElementById('btn-jump').textContent = 'SALTAR';
             playSound('trollDoor');
             showBanner("¡Controles restaurados!");
           } else if (pt.action === 'zeroGravOn' && !gameState.zeroGravity) {
             gameState.zeroGravity = true;
+            gameState.gravityInverted = false;
             document.getElementById('btn-jump').textContent = 'IMPULSO';
             playSound('trollDoor');
             showBanner("¡Gravedad Cero activada!");
@@ -2575,7 +2582,7 @@
       for (const saw of saws) {
         const px = player.x + player.w / 2;
         const py = player.y + player.h / 2;
-        if (Math.hypot(px - saw.x, py - saw.y) < saw.radius + 8) {
+        if (Math.hypot(px - saw.x, py - saw.y) < saw.radius - 4) {
           killPlayer("¡Te alcanzó la sierra!");
           return;
         }
@@ -2696,7 +2703,7 @@
       const targetCamX = levelWidth < logicalWidth
         ? (levelWidth - logicalWidth) / 2
         : Math.max(0, Math.min(Math.max(0, levelWidth - logicalWidth), player.x - logicalWidth * 0.36));
-      const minCamY = gameState.currentLevel === 3 ? -220 : 0;
+      const minCamY = (gameState.currentLevel === 3 || gameState.currentLevel === 8) ? -220 : 0;
       const targetCamY = Math.max(minCamY, Math.min(Math.max(0, levelHeight - LOGICAL_HEIGHT), player.y - LOGICAL_HEIGHT * 0.55));
       gameState.cameraX += (targetCamX - gameState.cameraX) * 10 * dt;
       gameState.cameraY += (targetCamY - gameState.cameraY) * 10 * dt;
